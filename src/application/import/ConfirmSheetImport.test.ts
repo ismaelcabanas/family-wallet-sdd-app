@@ -62,6 +62,7 @@ const ACCOUNTS: AccountDTO[] = [
     memberId: 1,
     memberName: "Miembro A",
   },
+  { id: 3, name: "Cuenta común", type: "shared", memberId: null, memberName: null },
 ];
 
 function buildUseCase(tags: Tag[] = [
@@ -122,6 +123,78 @@ describe("ConfirmSheetImport", () => {
         createsTag: true,
       },
     ]);
+  });
+
+  it("cuenta común (shared) → persist recibe los movimientos con naturaleza compartida y devuelve {status:\"imported\"}", async () => {
+    const { useCase, imports } = buildUseCase();
+    imports.result = { movementsCreated: 2, tagsCreated: 0 };
+
+    const result = await useCase.execute({
+      accountId: 3,
+      month: "2026-11",
+      rows: [
+        row13(2, { 0: "15/11/2026", 1: "Comunidad", 3: "Gasto", 4: "138.67", 5: "Ocio" }),
+        row13(3, { 1: "Agua", 3: "Gasto", 4: "", 5: "Ocio" }),
+        row13(4, { 0: "30/11/2026", 1: "Nomina", 3: "Ingreso", 4: "3300", 5: "" }),
+      ],
+    });
+
+    expect(result).toEqual({ status: "imported", movementsCreated: 2, tagsCreated: 0 });
+    expect(imports.persisted).toHaveLength(1);
+    const plan = imports.persisted[0];
+    expect(plan.accountId).toBe(3);
+    expect(plan.tagsToCreate).toEqual([]);
+    expect(plan.movements).toEqual([
+      {
+        date: "2026-11-15",
+        note: "Comunidad",
+        amountCents: 13867,
+        type: "expense",
+        nature: "shared",
+        tagName: "Ocio",
+        tagId: 7,
+        createsTag: false,
+      },
+      {
+        date: "2026-11-30",
+        note: "Nomina",
+        amountCents: 330000,
+        type: "income",
+        nature: null,
+        tagName: null,
+        tagId: null,
+        createsTag: false,
+      },
+    ]);
+  });
+
+  it("cuenta común con todas las filas sin importe → 0 movimientos → {status:\"invalid\"} sin persistir", async () => {
+    const { useCase, imports } = buildUseCase();
+
+    const result = await useCase.execute({
+      accountId: 3,
+      month: "2026-11",
+      rows: [row13(2, { 0: "15/11/2026", 1: "Agua", 3: "Gasto", 4: "", 5: "Ocio" })],
+    });
+
+    expect(result).toEqual({ status: "invalid" });
+    expect(imports.persisted).toHaveLength(0);
+  });
+
+  it("cuenta común con una fila con error (tipo personal) → {status:\"invalid\"} sin persistir", async () => {
+    const { useCase, imports } = buildUseCase();
+
+    const result = await useCase.execute({
+      accountId: 3,
+      month: "2026-11",
+      rows: [
+        row13(2, { 0: "15/11/2026", 1: "Luz", 3: "Gasto", 4: "16", 5: "Ocio" }),
+        row13(3, { 0: "15/11/2026", 1: "Roto", 3: "Gasto Común", 4: "16", 5: "Ocio" }),
+      ],
+    });
+
+    expect(result).toEqual({ status: "invalid" });
+    expect(imports.persisted).toHaveLength(0);
   });
 
   it("plan con errores → {status:\"invalid\"} sin llamar a persist (FR-005)", async () => {

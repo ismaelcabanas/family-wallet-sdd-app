@@ -46,7 +46,7 @@ const HAPPY_ROWS = [
 async function selectAccountAndMonth(page: Page): Promise<void> {
   await page.goto("/import");
   await page.getByRole("combobox", { name: "Cuenta" }).click();
-  await page.getByRole("option", { name: "Cuenta común" }).click();
+  await page.getByRole("option", { name: "Cuenta de Miembro A" }).click();
   await page.getByRole("combobox", { name: "Mes" }).click();
   await page.getByRole("option", { name: "Marzo de 2027" }).click();
 }
@@ -66,7 +66,7 @@ function movementList(page: Page) {
 test.describe("importación de la hoja mensual desde CSV (flujo crítico)", () => {
   test.describe.configure({ mode: "serial" });
 
-  test("I1: subida → previsualización → confirmación → listado en Cuenta común · marzo 2027", async ({
+  test("I1: subida → previsualización → confirmación → listado en Cuenta de Miembro A · marzo 2027", async ({
     page,
   }) => {
     await selectAccountAndMonth(page);
@@ -76,7 +76,7 @@ test.describe("importación de la hoja mensual desde CSV (flujo crítico)", () =
 
     const summary = page.getByRole("region", { name: "Resumen de la importación" });
     await expect(summary).toBeVisible({ timeout: 10_000 });
-    await expect(summary.getByText("3 movimientos para Cuenta común · Marzo de 2027")).toBeVisible();
+    await expect(summary.getByText("3 movimientos para Cuenta de Miembro A · Marzo de 2027")).toBeVisible();
     await expect(summary.getByText(/Gastos compartidos:.*42,21/)).toBeVisible();
     await expect(summary.getByText(/Gastos personales:.*50,00/)).toBeVisible();
     await expect(summary.getByText(/Ingresos:.*2000,00/)).toBeVisible();
@@ -90,10 +90,10 @@ test.describe("importación de la hoja mensual desde CSV (flujo crítico)", () =
       timeout: 10_000,
     });
     await page
-      .getByRole("link", { name: "Ver los movimientos en Cuenta común · Marzo de 2027" })
+      .getByRole("link", { name: "Ver los movimientos en Cuenta de Miembro A · Marzo de 2027" })
       .click();
 
-    await expect(page).toHaveURL(/\/accounts\/3\?month=2027-03/);
+    await expect(page).toHaveURL(/\/accounts\/1\?month=2027-03/);
     await expect(movementList(page).getByRole("heading", { name: "1 de marzo de 2027" })).toBeVisible();
     const luz = movementList(page).getByRole("listitem").filter({ hasText: "Luz marzo" });
     await expect(luz).toBeVisible({ timeout: 10_000 });
@@ -135,7 +135,7 @@ test.describe("importación de la hoja mensual desde CSV (flujo crítico)", () =
       page.getByRole("button", { name: "Confirmar importación (1 movimiento)" }),
     ).toBeDisabled();
 
-    await page.goto("/accounts/3?month=2027-03");
+    await page.goto("/accounts/1?month=2027-03");
     await expect(
       movementList(page).getByRole("listitem").filter({ hasText: "Válido" }),
     ).toHaveCount(0);
@@ -166,7 +166,7 @@ test.describe("importación de la hoja mensual desde CSV (flujo crítico)", () =
     ).toBeVisible({ timeout: 10_000 });
     await expect(page.getByRole("region", { name: "Resumen de la importación" })).toHaveCount(0);
 
-    await page.goto("/accounts/3?month=2027-03");
+    await page.goto("/accounts/1?month=2027-03");
     await expect(
       movementList(page).getByRole("listitem").filter({ hasText: "Nada" }),
     ).toHaveCount(0);

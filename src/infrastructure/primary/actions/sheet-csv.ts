@@ -1,6 +1,7 @@
 import type { SheetCellsRow } from "@/application/import/sheet-import-plan";
+import type { AccountType } from "@/domain/account/AccountType";
 
-export const SHEET_COLUMNS: readonly string[] = Object.freeze([
+export const PERSONAL_SHEET_COLUMNS: readonly string[] = Object.freeze([
   "Fecha de Operación",
   "Concepto",
   "Descripción",
@@ -16,8 +17,28 @@ export const SHEET_COLUMNS: readonly string[] = Object.freeze([
   "Ahorro Total",
 ]);
 
+export const COMMON_SHEET_COLUMNS: readonly string[] = Object.freeze([
+  "Fecha de Operación",
+  "Concepto",
+  "Descripción",
+  "Tipo de Transacción",
+  "Importe",
+  "Categoría",
+  "Balance",
+  "Gastos Alimentación",
+  "Recibos Hogar",
+  "Gastos Hipoteca",
+  "Gastos Colegio",
+  "Gastos Coche",
+  "Otros Gastos",
+]);
+
+export function sheetColumnsForAccountType(accountType: AccountType): readonly string[] {
+  return accountType === "shared" ? COMMON_SHEET_COLUMNS : PERSONAL_SHEET_COLUMNS;
+}
+
 const STRUCTURE_ERROR =
-  "La estructura del fichero no coincide con la esperada (cabecera de 13 columnas de la hoja mensual).";
+  "La estructura del fichero no coincide con la esperada para la cuenta seleccionada (cabecera de 13 columnas de la hoja mensual).";
 const INVALID_CSV_ERROR = "El fichero no es un CSV válido.";
 const NO_MOVEMENTS_ERROR = "El fichero no contiene movimientos.";
 
@@ -101,7 +122,7 @@ function isRecordEmpty(cells: string[]): boolean {
   return cells.every((cell) => cell.trim() === "");
 }
 
-export function parseSheetCsv(text: string): SheetParseResult {
+export function parseSheetCsv(text: string, expectedColumns: readonly string[]): SheetParseResult {
   const withoutBom = text.startsWith("\uFEFF") ? text.slice(1) : text;
   const parsed = parseRecords(withoutBom);
 
@@ -111,8 +132,8 @@ export function parseSheetCsv(text: string): SheetParseResult {
 
   const [header, ...dataRecords] = parsed;
   const headerMatches =
-    header.cells.length === SHEET_COLUMNS.length &&
-    header.cells.every((cell, index) => cell.trim() === SHEET_COLUMNS[index]);
+    header.cells.length === expectedColumns.length &&
+    header.cells.every((cell, index) => cell.trim() === expectedColumns[index]);
 
   if (!headerMatches) {
     return { ok: false, message: STRUCTURE_ERROR };

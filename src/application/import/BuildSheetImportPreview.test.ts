@@ -126,6 +126,54 @@ describe("BuildSheetImportPreview", () => {
     expect(preview.tagsToCreate).toEqual(["Mascotas"]);
   });
 
+  it("cuenta común (type shared) → la variante fluye al DTO: naturaleza compartida, filas sin importe ignoradas y personalExpenseCents a 0", async () => {
+    const { useCase } = buildUseCase();
+
+    const preview = await useCase.execute({
+      accountId: 3,
+      month: "2026-11",
+      rows: [
+        row13(2, { 0: "15/11/2026", 1: "Comunidad", 3: "Gasto", 4: "138.67", 5: "Ocio" }),
+        row13(3, { 0: "30/11/2026", 1: "Nomina", 3: "Ingreso", 4: "3300", 5: "" }),
+        row13(4, { 0: "15/11/2026", 1: "Agua", 3: "Gasto", 4: "", 5: "Ocio" }),
+      ],
+    });
+
+    expect(preview.accountName).toBe("Cuenta común");
+    expect(preview.rows[0]).toEqual({
+      line: 2,
+      status: "ok",
+      movement: {
+        date: "2026-11-15",
+        note: "Comunidad",
+        amountCents: 13867,
+        type: "expense",
+        nature: "shared",
+        tagName: "Ocio",
+        createsTag: false,
+      },
+    });
+    expect(preview.rows[1]).toEqual({
+      line: 3,
+      status: "ok",
+      movement: expect.objectContaining({ type: "income", nature: null, amountCents: 330000 }),
+    });
+    expect(preview.rows[2]).toEqual({
+      line: 4,
+      status: "ignored",
+      reason: "gasto previsto sin importe",
+    });
+    expect(preview.totals).toEqual({
+      movements: 2,
+      personalExpenseCents: 0,
+      sharedExpenseCents: 13867,
+      incomeCents: 330000,
+      ignored: 1,
+      errors: 0,
+    });
+    expect(preview.tagsToCreate).toEqual([]);
+  });
+
   it("cuenta inexistente → AccountNotFoundError", async () => {
     const { useCase } = buildUseCase();
 

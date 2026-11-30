@@ -20,6 +20,7 @@ const DEFAULT_INPUT: Omit<PlanInput, "rows"> = {
   ],
   inactiveTagNames: ["Salud"],
   defaultCategoryId: 1,
+  variant: "personal",
 };
 
 function plan(rows: SheetCellsRow[], overrides: Partial<Omit<PlanInput, "rows">> = {}) {
@@ -389,5 +390,310 @@ describe("buildSheetImportPlan — estructura y totales (SC-002)", () => {
       errors: 0,
     });
     expect(result.hasErrors).toBe(false);
+  });
+});
+
+describe("buildSheetImportPlan — variante común (shared)", () => {
+  const SHARED_INPUT: Partial<Omit<PlanInput, "rows">> = { variant: "shared", month: "2026-11" };
+
+  function sharedPlan(rows: SheetCellsRow[], overrides: Partial<Omit<PlanInput, "rows">> = {}) {
+    return plan(rows, { ...SHARED_INPUT, ...overrides });
+  }
+
+  describe("tabla de mapeo (FR-003)", () => {
+    it("Gasto → gasto de naturaleza compartida con etiqueta de la categoría", () => {
+      const result = sharedPlan([
+        sheetRow(2, { 0: "15/11/2026", 1: "Comunidad", 3: "Gasto", 4: "138.67", 5: "Hogar" }),
+      ]);
+
+      expect(result.rows[0]).toEqual({
+        line: 2,
+        status: "ok",
+        movement: {
+          date: "2026-11-15",
+          note: "Comunidad",
+          amountCents: 13867,
+          type: "expense",
+          nature: "shared",
+          tagName: "Hogar",
+          tagId: 8,
+          createsTag: false,
+        },
+      });
+    });
+
+    it("Ingreso → ingreso sin naturaleza y sin etiqueta cuando la categoría va vacía", () => {
+      const result = sharedPlan([
+        sheetRow(2, { 0: "30/11/2026", 1: "Nomina", 3: "Ingreso", 4: "3300", 5: "" }),
+      ]);
+
+      expect(result.rows[0]).toEqual({
+        line: 2,
+        status: "ok",
+        movement: expect.objectContaining({
+          type: "income",
+          nature: null,
+          amountCents: 330000,
+          tagName: null,
+        }),
+      });
+    });
+
+    it.each(["Gasto Común", "Gasto Fijo", "Ahorro"])(
+      "tipo %s no existe en el dialecto común → error de fila",
+      (type) => {
+        const result = sharedPlan([sheetRow(2, { 1: "Luz", 3: type, 4: "16", 5: "Hogar" })]);
+
+        expect(result.rows[0]).toEqual({
+          line: 2,
+          status: "error",
+          reason: `El tipo de transacción "${type}" no se reconoce.`,
+        });
+        expect(result.hasErrors).toBe(true);
+      },
+    );
+  });
+
+  describe("dialecto de fecha D/M/YYYY (FR-004)", () => {
+    it("fecha con día y mes de 2 dígitos → ISO con zero-padding", () => {
+      const result = sharedPlan([sheetRow(2, { 0: "15/11/2026", 1: "Luz", 3: "Gasto", 4: "16", 5: "Hogar" })]);
+
+      if (result.rows[0].status === "ok") {
+        expect(result.rows[0].movement.date).toBe("2026-11-15");
+      } else {
+        throw new Error("esperaba fila ok");
+      }
+    });
+
+    it("fecha con día y mes de 1 dígito → ISO con zero-padding", () => {
+      const result = sharedPlan([sheetRow(2, { 0: "2/4/2026", 1: "Luz", 3: "Gasto", 4: "16", 5: "Hogar" })], {
+        month: "2026-04",
+      });
+
+      if (result.rows[0].status === "ok") {
+        expect(result.rows[0].movement.date).toBe("2026-04-02");
+      } else {
+        throw new Error("esperaba fila ok");
+      }
+    });
+
+    it("fecha vacía → día 1 del mes declarado", () => {
+      const result = sharedPlan([sheetRow(2, { 1: "ONG", 3: "Gasto", 4: "50", 5: "Ocio" })]);
+
+      if (result.rows[0].status === "ok") {
+        expect(result.rows[0].movement.date).toBe("2026-11-01");
+      } else {
+        throw new Error("esperaba fila ok");
+      }
+    });
+
+    it.each(["11-1-2026", "2026-11-15", "15 de noviembre"])(
+      "fecha %s en dialecto distinto de D/M/YYYY → error de dialecto",
+      (rawDate) => {
+        const result = sharedPlan([sheetRow(2, { 0: rawDate, 1: "Luz", 3: "Gasto", 4: "16", 5: "Hogar" })]);
+
+        expect(result.rows[0]).toEqual({
+          line: 2,
+          status: "error",
+          reason: `La fecha "${rawDate}" no tiene el formato esperado (día/mes/año, p. ej. 15/11/2026).`,
+        });
+      },
+    );
+
+    it("fecha de otro mes → error de fila", () => {
+      const result = sharedPlan([sheetRow(2, { 0: "15/10/2026", 1: "Luz", 3: "Gasto", 4: "16", 5: "Hogar" })]);
+
+      expect(result.rows[0]).toEqual({
+        line: 2,
+        status: "error",
+        reason: 'La fecha "15/10/2026" no pertenece al mes seleccionado.',
+      });
+    });
+
+    it("fecha de otro año → error de fila", () => {
+      const result = sharedPlan([sheetRow(2, { 0: "15/11/2027", 1: "Luz", 3: "Gasto", 4: "16", 5: "Hogar" })]);
+
+      expect(result.rows[0]).toEqual({
+        line: 2,
+        status: "error",
+        reason: 'La fecha "15/11/2027" no pertenece al mes seleccionado.',
+      });
+    });
+
+    it("fecha de calendario imposible (31/2/2026) → error de dominio vía Movement.create", () => {
+      const result = sharedPlan([sheetRow(2, { 0: "31/2/2026", 1: "Luz", 3: "Gasto", 4: "16", 5: "Hogar" })], {
+        month: "2026-02",
+      });
+
+      expect(result.rows[0]).toEqual({
+        line: 2,
+        status: "error",
+        reason: "Indica una fecha válida.",
+      });
+    });
+  });
+
+  describe("filas sin importe (FR-005)", () => {
+    it("importe vacío con fecha → fila ignorada «gasto previsto sin importe»", () => {
+      const result = sharedPlan([
+        sheetRow(2, { 0: "15/11/2026", 1: "Agua", 3: "Gasto", 4: "", 5: "Hogar" }),
+      ]);
+
+      expect(result.rows[0]).toEqual({
+        line: 2,
+        status: "ignored",
+        reason: "gasto previsto sin importe",
+      });
+      expect(result.totals.ignored).toBe(1);
+      expect(result.totals.movements).toBe(0);
+      expect(result.hasErrors).toBe(false);
+    });
+
+    it("importe vacío sin fecha → fila ignorada (no bloquea la confirmación)", () => {
+      const result = sharedPlan([
+        sheetRow(2, { 0: "", 1: "Colegio Saúl", 3: "Gasto", 4: "", 5: "Hogar" }),
+      ]);
+
+      expect(result.rows[0]).toEqual({
+        line: 2,
+        status: "ignored",
+        reason: "gasto previsto sin importe",
+      });
+    });
+
+    it("importe vacío con tipo no reconocido → ignorada: el importe vacío precede al mapeo", () => {
+      const result = sharedPlan([
+        sheetRow(2, { 0: "", 1: "Fila rara", 3: "Gasto Común", 4: "", 5: "Hogar" }),
+      ]);
+
+      expect(result.rows[0]).toEqual({
+        line: 2,
+        status: "ignored",
+        reason: "gasto previsto sin importe",
+      });
+    });
+
+    it("importe 0 o no numérico → error de fila (no es gasto previsto)", () => {
+      const result = sharedPlan([sheetRow(2, { 1: "Luz", 3: "Gasto", 4: "0", 5: "Hogar" })]);
+
+      expect(result.rows[0]).toEqual({
+        line: 2,
+        status: "error",
+        reason: "El importe debe ser mayor que cero.",
+      });
+    });
+  });
+
+  describe("reglas compartidas con 028 (nota, etiqueta, importe)", () => {
+    it("nota fusionada «Concepto — Descripción» con importe con céntimos («138.67» → 13867)", () => {
+      const result = sharedPlan([
+        sheetRow(2, { 1: "Comunidad", 2: "Noviembre", 3: "Gasto", 4: "138.67", 5: "Hogar" }),
+      ]);
+
+      if (result.rows[0].status === "ok") {
+        expect(result.rows[0].movement.note).toBe("Comunidad — Noviembre");
+        expect(result.rows[0].movement.amountCents).toBe(13867);
+      } else {
+        throw new Error("esperaba fila ok");
+      }
+    });
+
+    it("etiqueta activa case-insensitive → tagId resuelto", () => {
+      const result = sharedPlan([sheetRow(2, { 1: "Gasolina", 3: "Gasto", 4: "60", 5: "HOGAR" })]);
+
+      expect(result.rows[0]).toEqual({
+        line: 2,
+        status: "ok",
+        movement: expect.objectContaining({ tagId: 8, tagName: "Hogar", createsTag: false }),
+      });
+    });
+
+    it("colisión con etiqueta desactivada → error de fila", () => {
+      const result = sharedPlan([sheetRow(2, { 1: "Fisio", 3: "Gasto", 4: "50", 5: "salud" })]);
+
+      expect(result.rows[0]).toEqual({
+        line: 2,
+        status: "error",
+        reason: 'La etiqueta "salud" está desactivada.',
+      });
+    });
+
+    it("sin equivalente → createsTag en la genérica, con dedupe por lower(name)", () => {
+      const result = sharedPlan([
+        sheetRow(2, { 1: "ONG", 3: "Gasto", 4: "20", 5: "ONG" }),
+        sheetRow(3, { 1: "Colegio", 3: "Gasto", 4: "300", 5: "ong" }),
+      ]);
+
+      expect(result.tagsToCreate).toEqual([{ name: "ONG", categoryId: 1 }]);
+      expect(result.rows).toEqual([
+        {
+          line: 2,
+          status: "ok",
+          movement: expect.objectContaining({ tagName: "ONG", createsTag: true }),
+        },
+        {
+          line: 3,
+          status: "ok",
+          movement: expect.objectContaining({ tagName: "ong", createsTag: true }),
+        },
+      ]);
+    });
+
+    it("gasto sin categoría → error de dominio «Selecciona una etiqueta para el gasto.»", () => {
+      const result = sharedPlan([sheetRow(2, { 1: "Luz", 3: "Gasto", 4: "16", 5: "" })]);
+
+      expect(result.rows[0]).toEqual({
+        line: 2,
+        status: "error",
+        reason: "Selecciona una etiqueta para el gasto.",
+      });
+    });
+  });
+
+  describe("totales de la variante común (SC-002)", () => {
+    it("gastos → sharedExpenseCents y personalExpenseCents a 0; ingresos → incomeCents", () => {
+      const result = sharedPlan([
+        sheetRow(2, { 0: "15/11/2026", 1: "Comunidad", 3: "Gasto", 4: "138.67", 5: "Hogar" }),
+        sheetRow(3, { 1: "ONG", 3: "Gasto", 4: "20", 5: "Ocio" }),
+        sheetRow(4, { 0: "30/11/2026", 1: "Nomina", 3: "Ingreso", 4: "3300", 5: "" }),
+        sheetRow(5, { 0: "15/11/2026", 1: "Agua", 3: "Gasto", 4: "", 5: "Hogar" }),
+      ]);
+
+      expect(result.totals).toEqual({
+        movements: 3,
+        personalExpenseCents: 0,
+        sharedExpenseCents: 15867,
+        incomeCents: 330000,
+        ignored: 1,
+        errors: 0,
+      });
+      expect(result.hasErrors).toBe(false);
+    });
+  });
+
+  describe("sin exclusiones de configuración (FR-003)", () => {
+    it("concepto «Aportación Común» con importe → fila importable, no excluida", () => {
+      const result = sharedPlan([
+        sheetRow(2, { 1: "Aportación Común", 3: "Gasto", 4: "1000", 5: "Hogar" }),
+      ]);
+
+      expect(result.rows[0]).toEqual({
+        line: 2,
+        status: "ok",
+        movement: expect.objectContaining({ type: "expense", nature: "shared", amountCents: 100000 }),
+      });
+    });
+
+    it("tipo «Ahorro» con importe → error de fila (no existe en el dialecto común)", () => {
+      const result = sharedPlan([
+        sheetRow(2, { 1: "Ahorros", 3: "Ahorro", 4: "600", 5: "Hogar" }),
+      ]);
+
+      expect(result.rows[0]).toEqual({
+        line: 2,
+        status: "error",
+        reason: 'El tipo de transacción "Ahorro" no se reconoce.',
+      });
+    });
   });
 });

@@ -252,6 +252,62 @@ describe("ImportSheetWizard — paso 2: previsualización", () => {
     expect(screen.queryByRole("region", { name: "Filas con error" })).toBeNull();
   });
 
+  it("variante común (036): motivo «gasto previsto sin importe» en Filas ignoradas, naturaleza «Compartido» en la tabla y confirmar habilitado", async () => {
+    const user = userEvent.setup();
+    renderWizard();
+    const sharedPreview: SheetImportPreviewDTO = {
+      accountName: "Cuenta común",
+      month: "2026-11",
+      rows: [
+        {
+          line: 2,
+          status: "ok",
+          movement: {
+            date: "2026-11-15",
+            note: "Comunidad",
+            amountCents: 13867,
+            type: "expense",
+            nature: "shared",
+            tagName: "Hogar",
+            createsTag: false,
+          },
+        },
+        { line: 5, status: "ignored", reason: "gasto previsto sin importe" },
+      ],
+      totals: {
+        movements: 1,
+        personalExpenseCents: 0,
+        sharedExpenseCents: 13867,
+        incomeCents: 0,
+        ignored: 1,
+        errors: 0,
+      },
+      tagsToCreate: [],
+    };
+    actionMock.mockResolvedValueOnce({ status: "preview", preview: sharedPreview });
+    await fillStepOne(user);
+    await user.click(screen.getByRole("button", { name: "Previsualizar importación" }));
+    await screen.findByRole("region", { name: "Resumen de la importación" });
+
+    expect(screen.getByText("1 movimientos para Cuenta común · Noviembre de 2026")).toBeInTheDocument();
+
+    const ignoredRegion = screen.getByRole("region", { name: "Filas ignoradas" });
+    expect(
+      within(ignoredRegion).getByText("Fila 5: gasto previsto sin importe"),
+    ).toBeInTheDocument();
+
+    const table = screen.getByRole("table", { name: "Movimientos detectados" });
+    expect(within(table).getByText("Comunidad")).toBeInTheDocument();
+    expect(within(table).getByText("Compartido")).toBeInTheDocument();
+    expect(within(table).queryByText("Personal")).toBeNull();
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: "Confirmar importación (1 movimiento)" }),
+      ).toBeEnabled();
+    });
+  });
+
   it("cambiar la cuenta tras previsualizar descarta la previsualización y vuelve al paso 1", async () => {
     const user = userEvent.setup();
     renderWizard();
