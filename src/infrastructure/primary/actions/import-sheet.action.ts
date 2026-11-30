@@ -3,6 +3,7 @@
 import { BuildSheetImportPreview } from "@/application/import/BuildSheetImportPreview";
 import { ConfirmSheetImport } from "@/application/import/ConfirmSheetImport";
 import type { SheetImportPreviewDTO } from "@/application/import/dto";
+import { AccountId } from "@/domain/account/AccountId";
 import { AccountNotFoundError } from "@/domain/account/AccountErrors";
 import { CategoryNotFoundError } from "@/domain/tag-category/TagCategoryErrors";
 import { revalidatePath } from "next/cache";
@@ -13,7 +14,7 @@ import { DrizzleAccountRepository } from "../../db/DrizzleAccountRepository";
 import { DrizzleSheetImportRepository } from "../../db/DrizzleSheetImportRepository";
 import { DrizzleTagCategoryRepository } from "../../db/DrizzleTagCategoryRepository";
 import { DrizzleTagRepository } from "../../db/DrizzleTagRepository";
-import { parseSheetCsv } from "./sheet-csv";
+import { parseSheetCsv, sheetColumnsForAccountType } from "./sheet-csv";
 
 const MAX_FILE_SIZE_BYTES = 512 * 1024;
 
@@ -69,12 +70,17 @@ export async function importSheetAction(input: {
     return { status: "error", message: "El fichero debe ser un CSV exportado de Google Sheets." };
   }
 
-  const sheet = parseSheetCsv(await input.file.text());
+  const accountId = Number(parsed.data.accountId);
+  const account = await new DrizzleAccountRepository(db).findById(AccountId(accountId));
+  if (account === null) {
+    return { status: "error", message: "Selecciona una cuenta." };
+  }
+
+  const sheet = parseSheetCsv(await input.file.text(), sheetColumnsForAccountType(account.type));
   if (!sheet.ok) {
     return { status: "error", message: sheet.message };
   }
 
-  const accountId = Number(parsed.data.accountId);
   const useCaseInput = { accountId, month: parsed.data.month, rows: sheet.rows };
 
   try {

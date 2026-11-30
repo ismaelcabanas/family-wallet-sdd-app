@@ -1,4 +1,5 @@
 import { AccountId } from "@/domain/account/AccountId";
+import type { AccountType } from "@/domain/account/AccountType";
 import type { ExpenseNature } from "@/domain/movement/ExpenseNature";
 import { Movement } from "@/domain/movement/Movement";
 import { Money } from "@/domain/movement/Money";
@@ -23,6 +24,7 @@ export interface PlanInput {
   activeTags: PlanCatalogTag[];
   inactiveTagNames: string[];
   defaultCategoryId: number;
+  variant: AccountType;
 }
 
 export interface PlannedMovement {
@@ -68,16 +70,23 @@ const CATEGORY = 5;
 const IGNORED_REASON = "fila de configuración de la hoja";
 const EXCLUDED_CONCEPT = "Aportación Común";
 const EXCLUDED_TYPE = "Ahorro";
+const EMPTY_AMOUNT_REASON = "gasto previsto sin importe";
 
-const TYPE_MAPPING: Record<string, { type: MovementType; nature: ExpenseNature | null }> = {
+const PERSONAL_TYPE_MAPPING: Record<string, { type: MovementType; nature: ExpenseNature | null }> = {
   Gasto: { type: "expense", nature: "personal" },
   "Gasto Común": { type: "expense", nature: "shared" },
   "Gasto Fijo": { type: "expense", nature: "personal" },
   Ingreso: { type: "income", nature: null },
 };
 
+const SHARED_TYPE_MAPPING: Record<string, { type: MovementType; nature: ExpenseNature | null }> = {
+  Gasto: { type: "expense", nature: "shared" },
+  Ingreso: { type: "income", nature: null },
+};
+
 const SHEET_AMOUNT_PATTERN = /^\d{1,9}(\.\d{1,2})?$/;
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const SLASH_DATE_PATTERN = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/;
 
 const VALIDATION_ONLY_ACCOUNT_ID = AccountId(1);
 const PENDING_TAG_ID = -1 as TagId;
@@ -152,12 +161,18 @@ function planRow(
   const concept = row.cells[CONCEPT].trim();
   const description = row.cells[DESCRIPTION].trim();
   const type = row.cells[TYPE].trim();
+  const rawAmount = row.cells[AMOUNT].trim();
 
-  if (isRowEmpty(row.cells) || concept === EXCLUDED_CONCEPT || type === EXCLUDED_TYPE) {
-    return { line: row.line, status: "ignored", reason: IGNORED_REASON };
+  if (input.variant === "personal") {
+    if (isRowEmpty(row.cells) || concept === EXCLUDED_CONCEPT || type === EXCLUDED_TYPE) {
+      return { line: row.line, status: "ignored", reason: IGNORED_REASON };
+    }
+  } else if (rawAmount === "") {
+    return { line: row.line, status: "ignored", reason: EMPTY_AMOUNT_REASON };
   }
 
-  const mapped = TYPE_MAPPING[type];
+  const typeMapping = input.variant === "shared" ? SHARED_TYPE_MAPPING : PERSONAL_TYPE_MAPPING;
+  const mapped = typeMapping[type];
   if (mapped === undefined) {
     return {
       line: row.line,
@@ -169,17 +184,35 @@ function planRow(
   const rawDate = row.cells[DATE].trim();
   let date = `${input.month}-01`;
   if (rawDate !== "") {
-    if (!ISO_DATE_PATTERN.test(rawDate) || rawDate.slice(0, 7) !== input.month) {
-      return {
-        line: row.line,
-        status: "error",
-        reason: `La fecha "${rawDate}" no pertenece al mes seleccionado.`,
-      };
+    if (input.variant === "personal") {
+      if (!ISO_DATE_PATTERN.test(rawDate) || rawDate.slice(0, 7) !== input.month) {
+        return {
+          line: row.line,
+          status: "error",
+          reason: `La fecha "${rawDate}" no pertenece al mes seleccionado.`,
+        };
+      }
+      date = rawDate;
+    } else {
+      const match = SLASH_DATE_PATTERN.exec(rawDate);
+      if (match === null) {
+        return {
+          line: row.line,
+          status: "error",
+          reason: `La fecha "${rawDate}" no tiene el formato esperado (día/mes/año, p. ej. 15/11/2026).`,
+        };
+      }
+      date = `${match[3]}-${match[2].padStart(2, "0")}-${match[1].padStart(2, "0")}`;
+      if (date.slice(0, 7) !== input.month) {
+        return {
+          line: row.line,
+          status: "error",
+          reason: `La fecha "${rawDate}" no pertenece al mes seleccionado.`,
+        };
+      }
     }
-    date = rawDate;
   }
 
-  const rawAmount = row.cells[AMOUNT].trim();
   const amountCents = parseSheetAmountToCents(rawAmount);
   if (amountCents === null) {
     return {
