@@ -1,11 +1,13 @@
 import type { SheetImportPreviewDTO } from "@/application/import/dto";
+import { Account } from "@/domain/account/Account";
 import { AccountNotFoundError } from "@/domain/account/AccountErrors";
 import { CategoryNotFoundError } from "@/domain/tag-category/TagCategoryErrors";
 import { describe, expect, it, vi, type Mock } from "vitest";
 
-const { previewExecuteMock, confirmExecuteMock } = vi.hoisted(() => ({
+const { previewExecuteMock, confirmExecuteMock, findByIdMock } = vi.hoisted(() => ({
   previewExecuteMock: vi.fn(),
   confirmExecuteMock: vi.fn(),
+  findByIdMock: vi.fn(),
 }));
 
 vi.mock("@/application/import/BuildSheetImportPreview", () => ({
@@ -22,7 +24,7 @@ vi.mock("@/application/import/ConfirmSheetImport", () => ({
 
 vi.mock("@/infrastructure/db/DrizzleAccountRepository", () => ({
   DrizzleAccountRepository: vi.fn().mockImplementation(function () {
-    return {};
+    return { findById: findByIdMock };
   }),
 }));
 vi.mock("@/infrastructure/db/DrizzleTagRepository", () => ({
@@ -46,12 +48,20 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/infrastructure/db/client", () => ({ db: {} }));
 
 import { importSheetAction } from "@/infrastructure/primary/actions/import-sheet.action";
-import { SHEET_COLUMNS } from "@/infrastructure/primary/actions/sheet-csv";
+import { COMMON_SHEET_COLUMNS, PERSONAL_SHEET_COLUMNS } from "@/infrastructure/primary/actions/sheet-csv";
+import { MemberId } from "@/domain/member/MemberId";
 
 const revalidatePathMock = (await import("next/cache")).revalidatePath as Mock;
 
-const HEADER = SHEET_COLUMNS.join(",");
+const HEADER = PERSONAL_SHEET_COLUMNS.join(",");
+const COMMON_HEADER = COMMON_SHEET_COLUMNS.join(",");
 const VALID_ROW = ',"Carrera",,"Gasto","7.85","Ocio",,,,,,,';
+const COMMON_VALID_ROW = '"2/11/2026","Comunidad",,"Gasto","138.67","Hogar",,,,,,,';
+
+const PERSONAL_ACCOUNT = Account.rehydrate(1, null, "personal", MemberId(1));
+const SHARED_ACCOUNT = Account.rehydrate(3, "Cuenta común", "shared", null);
+
+findByIdMock.mockResolvedValue(PERSONAL_ACCOUNT);
 
 function csvFile(content: string, name = "hoja.csv"): File {
   return new File([content], name, { type: "text/csv" });
@@ -147,15 +157,81 @@ describe("importSheetAction (Server Action)", () => {
   });
 
   it("cabecera que no coincide → error de estructura sin previsualización", async () => {
-    const renamed = [...SHEET_COLUMNS];
+    const renamed = [...PERSONAL_SHEET_COLUMNS];
     renamed[0] = "Fecha";
     const result = await importSheetAction(baseInput({ file: csvFile(`${renamed.join(",")}\r\n${VALID_ROW}\r\n`) }));
 
     expect(result).toEqual({
       status: "error",
       message:
-        "La estructura del fichero no coincide con la esperada (cabecera de 13 columnas de la hoja mensual).",
+        "La estructura del fichero no coincide con la esperada para la cuenta seleccionada (cabecera de 13 columnas de la hoja mensual).",
     });
+  });
+
+  it("cuenta inexistente (findById → null) → «Selecciona una cuenta.» antes de parsear", async () => {
+    findByIdMock.mockResolvedValueOnce(null);
+    const result = await importSheetAction(
+      baseInput({ file: csvFile(`${COMMON_HEADER}\r\n${COMMON_VALID_ROW}\r\n`) }),
+    );
+
+    expect(result).toEqual({ status: "error", message: "Selecciona una cuenta." });
+    expect(previewExecuteMock).not.toHaveBeenCalled();
+    expect(confirmExecuteMock).not.toHaveBeenCalled();
+  });
+
+  it("cuenta shared → parsea con la cabecera común y previsualiza", async () => {
+    findByIdMock.mockResolvedValueOnce(SHARED_ACCOUNT);
+    previewExecuteMock.mockResolvedValueOnce(PREVIEW_DTO);
+
+    const result = await importSheetAction(
+      baseInput({ file: csvFile(`${COMMON_HEADER}\r\n${COMMON_VALID_ROW}\r\n`) }),
+    );
+
+    expect(result).toEqual({ status: "preview", preview: PREVIEW_DTO });
+    expect(previewExecuteMock).toHaveBeenCalledExactlyOnceWith({
+      accountId: 3,
+      month: "2026-01",
+      rows: [
+        { line: 2, cells: ["2/11/2026", "Comunidad", "", "Gasto", "138.67", "Hogar", "", "", "", "", "", "", ""] },
+      ],
+    });
+  });
+
+  it("cuenta personal → parsea con la cabecera personal (regresión 028)", async () => {
+    findByIdMock.mockResolvedValueOnce(PERSONAL_ACCOUNT);
+    previewExecuteMock.mockResolvedValueOnce(PREVIEW_DTO);
+
+    const result = await importSheetAction(baseInput());
+
+    expect(result).toEqual({ status: "preview", preview: PREVIEW_DTO });
+  });
+
+  it("hoja común subida con cuenta personal → rechazo cruzado (estructura esperada personal)", async () => {
+    const result = await importSheetAction(
+      baseInput({ file: csvFile(`${COMMON_HEADER}\r\n${COMMON_VALID_ROW}\r\n`) }),
+    );
+
+    expect(result).toEqual({
+      status: "error",
+      message:
+        "La estructura del fichero no coincide con la esperada para la cuenta seleccionada (cabecera de 13 columnas de la hoja mensual).",
+    });
+    expect(previewExecuteMock).not.toHaveBeenCalled();
+    expect(confirmExecuteMock).not.toHaveBeenCalled();
+  });
+
+  it("hoja personal subida con cuenta común → rechazo cruzado (estructura esperada común)", async () => {
+    findByIdMock.mockResolvedValueOnce(SHARED_ACCOUNT);
+
+    const result = await importSheetAction(baseInput());
+
+    expect(result).toEqual({
+      status: "error",
+      message:
+        "La estructura del fichero no coincide con la esperada para la cuenta seleccionada (cabecera de 13 columnas de la hoja mensual).",
+    });
+    expect(previewExecuteMock).not.toHaveBeenCalled();
+    expect(confirmExecuteMock).not.toHaveBeenCalled();
   });
 
   it("sin filas de datos → «El fichero no contiene movimientos.»", async () => {

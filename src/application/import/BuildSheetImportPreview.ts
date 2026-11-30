@@ -43,6 +43,7 @@ export class BuildSheetImportPreview {
         .map((tag) => ({ id: tag.id as number, name: tag.name, slug: tag.slug })),
       inactiveTagNames: allTags.filter((tag) => tag.status !== "active").map((tag) => tag.name),
       defaultCategoryId: defaultCategory.id,
+      variant: account.type,
     });
 
     return {
