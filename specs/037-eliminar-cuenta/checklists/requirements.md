@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain
+- [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -31,6 +31,7 @@
 
 ## Notes
 
-- Quedan **2 marcadores [NEEDS CLARIFICATION]** (FR-003 y FR-004) presentados al propietario en la misma sesión de especificación: destino de los datos históricos de la cuenta eliminada (borrado físico / guarda sin movimientos / archivo) y alcance por tipo de cuenta (solo personales vs. también la común). El resto de ítems pasa la validación.
-- Ambas decisiones son de alcance y de integridad de datos (impacto sobre `/summary`, `/annual` e informe anual), por lo que no se adopta un valor por defecto: la pérdida retroactiva de histórico y la eliminabilidad de la cuenta común (estructural del producto) son decisiones del propietario.
+- Las dos decisiones abiertas del draft (FR-003 y FR-004) quedaron **cerradas por el propietario en la sesión de especificación (2026-12-06)**: borrado físico en cascada (opción A) y cualquier cuenta sin guardas (opción C). Los marcadores se sustituyeron por los requisitos definitivos y la nota del roadmap refleja las decisiones.
+- FR-003 documenta la **excepción consciente** al precedente «el histórico siempre se conserva» (008/004) y FR-009 exige su registro como ADR al completar la feature.
+- El aislamiento e2e se recoge como edge case con la problemática específica de esta feature (el borrado es global a la cuenta y las 3 cuentas del seed sostienen specs existentes); la solución concreta (cuenta sembrada dedicada u orden de run) es decisión del plan.
 - Las menciones a `useActionState` o patrones de UI del repo en FR-007 son referencias a artefactos ya existentes (reutilización exigida), no diseño de implementación nueva.
