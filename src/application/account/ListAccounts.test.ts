@@ -13,6 +13,7 @@ describe("ListAccounts", () => {
       findById: vi.fn(),
       findByName: vi.fn(),
       update: vi.fn(),
+      deleteCascade: vi.fn(),
     };
     const useCase = new ListAccounts(repository);
 

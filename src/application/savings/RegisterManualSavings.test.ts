@@ -108,6 +108,7 @@ describe("RegisterManualSavings", () => {
       findById: async () => account,
       findByName: async () => null,
       update: async (current) => current,
+      deleteCascade: async () => {},
     };
   }
 

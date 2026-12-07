@@ -106,6 +106,7 @@ function accountRepositoryWith(rows: AccountDTO[]) {
     findById: vi.fn().mockResolvedValue(null),
     findByName: vi.fn(),
     update: vi.fn(),
+    deleteCascade: vi.fn(),
   };
 }
 

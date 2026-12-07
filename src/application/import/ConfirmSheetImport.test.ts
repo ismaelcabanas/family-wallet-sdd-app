@@ -29,6 +29,10 @@ class InMemoryAccountRepository implements AccountRepository {
   async update(): Promise<never> {
     throw new Error("no esperado en este test");
   }
+
+  async deleteCascade(): Promise<never> {
+    throw new Error("no esperado en este test");
+  }
 }
 
 class InMemorySheetImportRepository implements SheetImportRepository {

@@ -89,6 +89,7 @@ describe("CreateMovement", () => {
         findById: async (id) => accounts.find((account) => account.id === id) ?? null,
         findByName: async () => null,
         update: async (account) => account,
+        deleteCascade: async () => {},
       },
       {
         findAllActive: async () => tags.filter((tag) => tag.status === "active"),
