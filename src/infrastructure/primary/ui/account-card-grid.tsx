@@ -65,6 +65,8 @@ export function AccountCardGrid({
   commonContributions,
   savingsAllocations,
 }: AccountCardGridProps) {
+  const [deleteTarget, setDeleteTarget] = useState<AccountDTO | null>(null);
+
   if (accounts.length === 0) {
     return (
       <p className="rounded-lg border border-dashed p-8 text-center text-muted-foreground">
@@ -74,31 +76,37 @@ export function AccountCardGrid({
   }
 
   return (
-    <ul aria-label="Cuentas" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {accounts.map((account) => (
-        <li key={account.id}>
-          <div className="relative flex flex-col gap-1 rounded-lg border bg-card p-4 text-card-foreground transition-colors hover:bg-accent">
-            <Link
-              href={`/accounts/${account.id}`}
-              className="flex flex-col gap-1 after:absolute after:inset-0 after:rounded-lg"
-            >
-              <span className="text-lg font-semibold">{account.name}</span>
-              <span className="text-sm text-muted-foreground">{accountCardLabel(account)}</span>
-            </Link>
-            {account.type === "personal" ? (
-              <AccountSettingsMenu
-                account={account}
-                regularIncome={regularIncomes[account.id] ?? null}
-                commonContribution={commonContributions[account.id] ?? null}
-                savingsAllocation={savingsAllocations[account.id] ?? null}
-              />
-            ) : (
-              <CommonAccountMenu account={account} />
-            )}
-          </div>
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul aria-label="Cuentas" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {accounts.map((account) => (
+          <li key={account.id}>
+            <div className="relative flex flex-col gap-1 rounded-lg border bg-card p-4 text-card-foreground transition-colors hover:bg-accent">
+              <Link
+                href={`/accounts/${account.id}`}
+                className="flex flex-col gap-1 after:absolute after:inset-0 after:rounded-lg"
+              >
+                <span className="text-lg font-semibold">{account.name}</span>
+                <span className="text-sm text-muted-foreground">{accountCardLabel(account)}</span>
+              </Link>
+              {account.type === "personal" ? (
+                <AccountSettingsMenu
+                  account={account}
+                  regularIncome={regularIncomes[account.id] ?? null}
+                  commonContribution={commonContributions[account.id] ?? null}
+                  savingsAllocation={savingsAllocations[account.id] ?? null}
+                  onDelete={() => setDeleteTarget(account)}
+                />
+              ) : (
+                <CommonAccountMenu account={account} onDelete={() => setDeleteTarget(account)} />
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+      {deleteTarget ? (
+        <DeleteAccountDialog account={deleteTarget} onClose={() => setDeleteTarget(null)} />
+      ) : null}
+    </>
   );
 }
 
@@ -111,17 +119,18 @@ function AccountSettingsMenu({
   regularIncome,
   commonContribution,
   savingsAllocation,
+  onDelete,
 }: {
   account: AccountDTO;
   regularIncome: RegularIncomeDTO | null;
   commonContribution: CommonContributionDTO | null;
   savingsAllocation: SavingsAllocationDTO | null;
+  onDelete: () => void;
 }) {
   const [renameOpen, setRenameOpen] = useState(false);
   const [configOpen, setConfigOpen] = useState(false);
   const [contributionOpen, setContributionOpen] = useState(false);
   const [savingsOpen, setSavingsOpen] = useState(false);
-  const [deleteOpen, setDeleteOpen] = useState(false);
   const contributionStatus = commonContributionMenuStatus(commonContribution, regularIncome);
   const contributionBlocked = regularIncome === null;
   const savingsStatus = savingsMenuStatus(savingsAllocation, regularIncome);
@@ -165,7 +174,7 @@ function AccountSettingsMenu({
             <span className="ml-auto text-muted-foreground">{savingsStatus}</span>
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem variant="destructive" onSelect={() => setDeleteOpen(true)}>
+          <DropdownMenuItem variant="destructive" onSelect={() => onDelete()}>
             Eliminar cuenta…
           </DropdownMenuItem>
         </DropdownMenuContent>
@@ -201,16 +210,18 @@ function AccountSettingsMenu({
           onClose={() => setSavingsOpen(false)}
         />
       ) : null}
-      {deleteOpen ? (
-        <DeleteAccountDialog account={account} onClose={() => setDeleteOpen(false)} />
-      ) : null}
     </>
   );
 }
 
-function CommonAccountMenu({ account }: { account: AccountDTO }) {
+function CommonAccountMenu({
+  account,
+  onDelete,
+}: {
+  account: AccountDTO;
+  onDelete: () => void;
+}) {
   const [renameOpen, setRenameOpen] = useState(false);
-  const [deleteOpen, setDeleteOpen] = useState(false);
 
   return (
     <>
@@ -224,7 +235,7 @@ function CommonAccountMenu({ account }: { account: AccountDTO }) {
         <DropdownMenuContent align="end">
           <DropdownMenuItem onSelect={() => setRenameOpen(true)}>Renombrar cuenta</DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem variant="destructive" onSelect={() => setDeleteOpen(true)}>
+          <DropdownMenuItem variant="destructive" onSelect={() => onDelete()}>
             Eliminar cuenta…
           </DropdownMenuItem>
         </DropdownMenuContent>
@@ -235,9 +246,6 @@ function CommonAccountMenu({ account }: { account: AccountDTO }) {
           accountName={account.name}
           onClose={() => setRenameOpen(false)}
         />
-      ) : null}
-      {deleteOpen ? (
-        <DeleteAccountDialog account={account} onClose={() => setDeleteOpen(false)} />
       ) : null}
     </>
   );

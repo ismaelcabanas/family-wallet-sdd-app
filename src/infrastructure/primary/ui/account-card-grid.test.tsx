@@ -2,9 +2,19 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const { actionMock } = vi.hoisted(() => ({
+const { actionMock, toastSuccessMock, toastErrorMock } = vi.hoisted(() => ({
   actionMock: vi.fn(),
+  toastSuccessMock: vi.fn(),
+  toastErrorMock: vi.fn(),
 }));
+
+vi.mock("sonner", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("sonner")>();
+  return {
+    ...actual,
+    toast: { ...actual.toast, success: toastSuccessMock, error: toastErrorMock },
+  };
+});
 
 vi.mock("../actions/configure-regular-income.action", () => ({
   configureRegularIncome: actionMock,
@@ -487,6 +497,29 @@ describe("AccountCardGrid", () => {
 
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
     expect(screen.getByRole("alertdialog", { name: "Eliminar cuenta" })).toBeInTheDocument();
+  });
+
+  it("el éxito de la eliminación tuesta y desmonta el diálogo aunque la tarjeta desaparezca", async () => {
+    const user = userEvent.setup();
+    actionMock.mockResolvedValueOnce({ status: "success", message: "Cuenta eliminada" });
+    const { rerender } = render(
+      <AccountCardGrid accounts={ACCOUNTS} regularIncomes={{}} commonContributions={{}} savingsAllocations={{}} />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Configuración de Cuenta de Miembro A" }));
+    await user.click(within(screen.getByRole("menu")).getByRole("menuitem", { name: "Eliminar cuenta…" }));
+    await user.click(screen.getByRole("button", { name: /^Eliminar$/ }));
+
+    rerender(
+      <AccountCardGrid accounts={ACCOUNTS.slice(1)} regularIncomes={{}} commonContributions={{}} savingsAllocations={{}} />,
+    );
+
+    await waitFor(() => {
+      expect(toastSuccessMock).toHaveBeenCalledWith("Cuenta eliminada");
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    });
   });
 
   it("con accounts=[] renderiza el estado vacío en lugar del listado", () => {
