@@ -120,6 +120,8 @@ class InMemoryAccountRepository implements AccountRepository {
   async update(account: Account): Promise<Account> {
     return account;
   }
+
+  async deleteCascade(): Promise<void> {}
 }
 
 const MEMBER_A_ACCOUNT: AccountDTO = {

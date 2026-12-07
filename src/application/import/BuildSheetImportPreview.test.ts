@@ -30,6 +30,10 @@ class InMemoryAccountRepository implements AccountRepository {
   async update(): Promise<never> {
     throw new Error("no esperado en este test");
   }
+
+  async deleteCascade(): Promise<never> {
+    throw new Error("no esperado en este test");
+  }
 }
 
 function row13(line: number, overrides: Partial<Record<0 | 1 | 2 | 3 | 4 | 5, string>> = {}): SheetCellsRow {

@@ -8,4 +8,5 @@ export interface AccountRepository {
   findById(id: AccountId): Promise<Account | null>;
   findByName(name: string): Promise<Account | null>;
   update(account: Account): Promise<Account>;
+  deleteCascade(account: Account): Promise<void>;
 }

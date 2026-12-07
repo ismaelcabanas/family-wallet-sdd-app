@@ -95,6 +95,7 @@ describe("UpdateMovement", () => {
     findById: async (id) => accounts.find((account) => account.id === id) ?? null,
     findByName: async () => null,
     update: async (account) => account,
+    deleteCascade: async () => {},
   };
 
   const tagsRepository: TagRepository = {

@@ -19,6 +19,7 @@ function buildRepository(
     findById: vi.fn(),
     findByName: vi.fn(),
     update: vi.fn(),
+    deleteCascade: vi.fn(),
     ...overrides,
   } as unknown as AccountRepository;
 }
