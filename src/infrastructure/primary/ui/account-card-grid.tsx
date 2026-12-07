@@ -10,6 +10,7 @@ import type { CommonContributionDTO } from "@/application/common-contribution/dt
 import type { SavingsAllocationDTO } from "@/application/savings/dto";
 
 import { CommonContributionConfigDialog } from "./common-contribution-config-dialog";
+import { DeleteAccountDialog } from "./delete-account-dialog";
 import { RegularIncomeConfigDialog } from "./regular-income-config-dialog";
 import { RenameAccountDialog } from "./rename-account-dialog";
 import { RenameMemberDialog } from "./rename-member-dialog";
@@ -18,6 +19,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "./components/ui/dropdown-menu";
 
@@ -63,6 +65,14 @@ export function AccountCardGrid({
   commonContributions,
   savingsAllocations,
 }: AccountCardGridProps) {
+  if (accounts.length === 0) {
+    return (
+      <p className="rounded-lg border border-dashed p-8 text-center text-muted-foreground">
+        No queda ninguna cuenta por gestionar.
+      </p>
+    );
+  }
+
   return (
     <ul aria-label="Cuentas" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {accounts.map((account) => (
@@ -111,6 +121,7 @@ function AccountSettingsMenu({
   const [configOpen, setConfigOpen] = useState(false);
   const [contributionOpen, setContributionOpen] = useState(false);
   const [savingsOpen, setSavingsOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const contributionStatus = commonContributionMenuStatus(commonContribution, regularIncome);
   const contributionBlocked = regularIncome === null;
   const savingsStatus = savingsMenuStatus(savingsAllocation, regularIncome);
@@ -153,6 +164,10 @@ function AccountSettingsMenu({
             <span>Ahorro</span>
             <span className="ml-auto text-muted-foreground">{savingsStatus}</span>
           </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem variant="destructive" onSelect={() => setDeleteOpen(true)}>
+            Eliminar cuenta…
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       {renameOpen && account.memberId !== null ? (
@@ -186,12 +201,16 @@ function AccountSettingsMenu({
           onClose={() => setSavingsOpen(false)}
         />
       ) : null}
+      {deleteOpen ? (
+        <DeleteAccountDialog account={account} onClose={() => setDeleteOpen(false)} />
+      ) : null}
     </>
   );
 }
 
 function CommonAccountMenu({ account }: { account: AccountDTO }) {
   const [renameOpen, setRenameOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
 
   return (
     <>
@@ -204,6 +223,10 @@ function CommonAccountMenu({ account }: { account: AccountDTO }) {
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem onSelect={() => setRenameOpen(true)}>Renombrar cuenta</DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem variant="destructive" onSelect={() => setDeleteOpen(true)}>
+            Eliminar cuenta…
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       {renameOpen ? (
@@ -212,6 +235,9 @@ function CommonAccountMenu({ account }: { account: AccountDTO }) {
           accountName={account.name}
           onClose={() => setRenameOpen(false)}
         />
+      ) : null}
+      {deleteOpen ? (
+        <DeleteAccountDialog account={account} onClose={() => setDeleteOpen(false)} />
       ) : null}
     </>
   );

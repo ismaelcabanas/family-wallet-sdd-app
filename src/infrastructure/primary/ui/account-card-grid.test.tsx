@@ -26,6 +26,10 @@ vi.mock("../actions/rename-account.action", () => ({
   renameAccount: vi.fn(),
 }));
 
+vi.mock("../actions/delete-account.action", () => ({
+  deleteAccount: actionMock,
+}));
+
 import type { AccountDTO } from "@/application/movement/dto";
 import type { RegularIncomeDTO } from "@/application/regular-income/dto";
 import type { CommonContributionDTO } from "@/application/common-contribution/dto";
@@ -198,7 +202,7 @@ describe("AccountCardGrid", () => {
     expect(within(dialog).getByLabelText("Nombre del miembro")).toHaveValue("Miembro A");
   });
 
-  it("tarjeta común: ⋮ con único ítem «Renombrar cuenta», sin «Renombrar miembro» ni ítems de config", async () => {
+  it("tarjeta común: ⋮ con «Renombrar cuenta» y «Eliminar cuenta…» de último", async () => {
     const user = userEvent.setup();
     render(<AccountCardGrid accounts={ACCOUNTS} regularIncomes={{}}
         commonContributions={{}} savingsAllocations={{}} />);
@@ -207,6 +211,7 @@ describe("AccountCardGrid", () => {
     const menu = screen.getByRole("menu");
     expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
       "Renombrar cuenta",
+      "Eliminar cuenta…",
     ]);
 
     await user.click(within(menu).getByRole("menuitem", { name: "Renombrar cuenta" }));
@@ -317,6 +322,7 @@ describe("AccountCardGrid", () => {
       "Ingreso regularSin configurar",
       "AportaciónRequiere ingreso regular",
       "AhorroRequiere ingreso regular",
+      "Eliminar cuenta…",
     ]);
 
     await user.keyboard("{Escape}");
@@ -435,8 +441,60 @@ describe("AccountCardGrid", () => {
       "Ingreso regularActiva",
       "AportaciónSin configurar",
       "AhorroActivo",
+      "Eliminar cuenta…",
     ]);
     expect(items[3].querySelector(".ml-auto")).not.toBeNull();
+  });
+
+  it("separador antes de «Eliminar cuenta…» en ambos menús (acción destructiva aislada)", async () => {
+    const user = userEvent.setup();
+    render(<AccountCardGrid accounts={ACCOUNTS} regularIncomes={{}} commonContributions={{}} savingsAllocations={{}} />);
+
+    await user.click(screen.getByRole("button", { name: "Configuración de Cuenta de Miembro A" }));
+    const menuPersonal = screen.getByRole("menu");
+    const personalItems = within(menuPersonal).getAllByRole("menuitem");
+    expect(personalItems.at(-1)).toHaveTextContent("Eliminar cuenta…");
+    expect(within(menuPersonal).getByRole("separator").nextElementSibling).toBe(
+      personalItems.at(-1),
+    );
+    await user.keyboard("{Escape}");
+
+    await user.click(screen.getByRole("button", { name: "Configuración de Cuenta común" }));
+    const menuCommon = screen.getByRole("menu");
+    const commonItems = within(menuCommon).getAllByRole("menuitem");
+    expect(commonItems.at(-1)).toHaveTextContent("Eliminar cuenta…");
+    expect(within(menuCommon).getByRole("separator").nextElementSibling).toBe(commonItems.at(-1));
+  });
+
+  it("seleccionar «Eliminar cuenta…» cierra el menú y abre el diálogo de confirmación", async () => {
+    const user = userEvent.setup();
+    render(<AccountCardGrid accounts={ACCOUNTS} regularIncomes={{}} commonContributions={{}} savingsAllocations={{}} />);
+
+    await user.click(screen.getByRole("button", { name: "Configuración de Cuenta de Miembro A" }));
+    await user.click(within(screen.getByRole("menu")).getByRole("menuitem", { name: "Eliminar cuenta…" }));
+
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    const dialog = screen.getByRole("alertdialog", { name: "Eliminar cuenta" });
+    expect(within(dialog).getByRole("button", { name: /^Eliminar$/ })).toBeInTheDocument();
+  });
+
+  it("seleccionar «Eliminar cuenta…» de la común abre el diálogo de confirmación", async () => {
+    const user = userEvent.setup();
+    render(<AccountCardGrid accounts={ACCOUNTS} regularIncomes={{}} commonContributions={{}} savingsAllocations={{}} />);
+
+    await user.click(screen.getByRole("button", { name: "Configuración de Cuenta común" }));
+    await user.click(within(screen.getByRole("menu")).getByRole("menuitem", { name: "Eliminar cuenta…" }));
+
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(screen.getByRole("alertdialog", { name: "Eliminar cuenta" })).toBeInTheDocument();
+  });
+
+  it("con accounts=[] renderiza el estado vacío en lugar del listado", () => {
+    render(<AccountCardGrid accounts={[]} regularIncomes={{}} commonContributions={{}} savingsAllocations={{}} />);
+
+    expect(screen.getByText("No queda ninguna cuenta por gestionar.")).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Cuentas" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Configuración de/ })).not.toBeInTheDocument();
   });
 
   it("sin ingreso regular: el ítem «Ahorro» queda deshabilitado y no abre diálogo", async () => {
