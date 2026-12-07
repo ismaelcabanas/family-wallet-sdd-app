@@ -130,3 +130,54 @@ Notas de la variante (decisiones de 008, `specs/008-gestion-cuentas-miembros/`):
 - **Diálogo por tarjeta** (misma excepción de 020): catálogo estable, instancia fresca por apertura, input controlado anti-reset de React 19 (patrón 004).
 - **Renombrar la cuenta común** (`RenameAccount`) es la misma secuencia contra `AccountRepository`/`Account.rename`, con las guardas extra `AccountNotRenamableError` (personal) y duplicado consultando solo nombres almacenados (las personales, con NULL, nunca matchean).
 - **Sin escrituras en cascada**: renombrar no toca `accounts` (personales a NULL desde la migración `0007`), movimientos, tags, configs ni balances; la propagación a vistas es por revalidación de layout.
+
+## Variante — eliminar la cuenta desde la tarjeta (feature 037)
+
+Happy path de 037: el último ítem del menú ⋮ de **ambos** menús (personal y común, separado por `DropdownMenuSeparator`, `variant="destructive") abre `DeleteAccountDialog`, cuya confirmación dispara el borrado físico en cascada dentro de una única transacción (ADR 0026). El **diálogo se monta a nivel del grid** — no dentro de la tarjeta, como los diálogos de renombrado/config — porque la propia tarjeta desaparece en el commit de la revalidación y un diálogo anclado a ella perdería el estado de `useActionState` (toast y cierre nunca llegarían; convención «Diálogos por fila»).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as Usuario (propietario)
+    participant G as AccountCardGrid (client)
+    participant M as Menú ⋮ (Radix)
+    participant D as DeleteAccountDialog (client, nivel grid)
+    participant A as deleteAccount (action)
+    participant UC as DeleteAccount (aplicación)
+    participant Port as "«port» AccountRepository"
+    participant DB as DrizzleAccountRepository + libSQL (tx)
+
+    U->>G: GET / (tarjeta «Cuenta de Miembro C»)
+    U->>M: ⋮ «Configuración de Cuenta de Miembro C»
+    M-->>U: … config 018/019/023 · separador · «Eliminar cuenta…» (último, destructivo)
+    U->>M: selecciona (menú cierra; no navega)
+    G->>D: setDeleteTarget(account) — diálogo montado a nivel del grid (no en la tarjeta)
+    D-->>U: texto estático por account.type (alcance + irreversibilidad, sin recuentos)
+    U->>D: «Eliminar» (form + hidden accountId)
+    D->>A: deleteAccount(prevState, formData)
+    A->>A: Zod accountId (falla → error genérico, sin tocar nada)
+    A->>UC: execute(AccountId)
+    UC->>Port: findById(id)
+    Port-->>UC: Account (null → AccountNotFoundError → error + revalidación: doble envío idempotente)
+    UC->>Port: deleteCascade(account)
+    Port->>DB: db.transaction (todo-o-nada):
+        DB->>DB: DELETE movements (account_id)
+        DB->>DB: DELETE regular_income_months → regular_incomes
+        DB->>DB: DELETE common_contribution_months → common_contributions
+        DB->>DB: DELETE savings_allocation_months → savings_allocations
+        DB->>DB: DELETE accounts (id)
+        DB->>DB: DELETE members (memberId — solo personal)
+    DB-->>UC: void
+    UC-->>A: void
+    A->>A: revalidatePath("/", "layout")
+    A-->>D: { status: "success", message: "Cuenta eliminada" }
+    D-->>U: toast «Cuenta eliminada» + cierre
+    Note over G: la tarjeta desaparece del panel sin recarga (revalidación en el mismo commit);<br/>URL directa → 404, selector de /import y agregados la reflejan (vistas derivadas)
+```
+
+Notas de la variante (decisiones de 037, `specs/037-eliminar-cuenta/`, ADR 0026):
+
+- **Orden SQL congelado en el adaptador**: los `*_months` se borran explícitamente antes que su config (independiente del `PRAGMA foreign_keys` del driver); los enlaces blandos `movement_id` desaparecen con su fila de registro; todas las condiciones acotan por `account_id`/`id` (aislamiento del resto de cuentas).
+- **Sin guardas de negocio** (FR-004, decisión del propietario): cualquier cuenta, incluida la común; la única validación es la existencia (`AccountNotFoundError`, re-validada por envío).
+- **Revalidación también en el camino `AccountNotFoundError`**: el doble envío sobre una tarjeta obsoleta hace desaparecer la tarjeta aunque la action «falle» (paridad `delete-movement`).
+- **e2e con cuenta sacrificial SQL** («Miembro C» × `2027-08`, creada en `beforeAll` y desmontada con teardown idempotente en `afterAll`): las 26 specs existentes no se re-anclan — la cuenta solo existe durante `eliminar-cuenta.spec.ts`.
