@@ -49,7 +49,7 @@ export async function moveTagToCategory(
       categoryId: TagCategoryId(parsed.data.categoryId),
     });
 
-    revalidatePath("/tags");
+    revalidatePath("/", "layout");
     return { status: "success", message: `Etiqueta movida a ${result.category.name}` };
   } catch (error) {
     return { status: "error", message: mapErrorToMessage(error) };

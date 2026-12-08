@@ -48,7 +48,13 @@ function buildMovement(overrides: Partial<MovementDTO> = {}): MovementDTO {
     note: "Mercadona",
     amountCents: 8_500,
     nature: "personal",
-    tag: { id: 1, name: "Alimentación", slug: "alimentacion", status: "active" },
+    tag: {
+      id: 1,
+      name: "Alimentación",
+      slug: "alimentacion",
+      status: "active",
+      category: { name: "General", isDefault: true },
+    },
     ...overrides,
   };
 }
@@ -168,7 +174,13 @@ describe("GroupedMovementList", () => {
     renderList([
       buildMovement({
         id: 1,
-        tag: { id: 9, name: "Sin Clasificar", slug: "sin-clasificar", status: "active" },
+        tag: {
+          id: 9,
+          name: "Sin Clasificar",
+          slug: "sin-clasificar",
+          status: "active",
+          category: { name: "General", isDefault: true },
+        },
       }),
       buildMovement({ id: 2, tag: null, note: "Nómina" }),
     ]);
@@ -278,7 +290,13 @@ describe("GroupedMovementList — etiquetas inactivas (034)", () => {
     renderList([
       buildMovement({
         id: 1,
-        tag: { id: 5, name: "Vacaciones", slug: "vacaciones", status: "inactive" },
+        tag: {
+          id: 5,
+          name: "Vacaciones",
+          slug: "vacaciones",
+          status: "inactive",
+          category: { name: "General", isDefault: true },
+        },
       }),
     ]);
 
@@ -296,7 +314,13 @@ describe("GroupedMovementList — etiquetas inactivas (034)", () => {
     renderList([
       buildMovement({
         id: 1,
-        tag: { id: 1, name: "Alimentación", slug: "alimentacion", status: "active" },
+        tag: {
+      id: 1,
+      name: "Alimentación",
+      slug: "alimentacion",
+      status: "active",
+      category: { name: "General", isDefault: true },
+    },
       }),
     ]);
 
@@ -314,7 +338,13 @@ describe("GroupedMovementList — etiquetas inactivas (034)", () => {
       buildMovement({
         id: 1,
         note: "Viaje julio",
-        tag: { id: 5, name: "Vacaciones", slug: "vacaciones", status: "inactive" },
+        tag: {
+          id: 5,
+          name: "Vacaciones",
+          slug: "vacaciones",
+          status: "inactive",
+          category: { name: "General", isDefault: true },
+        },
       }),
     ]);
 
@@ -333,7 +363,13 @@ describe("GroupedMovementList — etiquetas inactivas (034)", () => {
           buildMovement({
             id: 1,
             note: "Aportación",
-            tag: { id: 100, name: "Aportación Común", slug: "aportacion-comun", status: "active" },
+            tag: {
+              id: 100,
+              name: "Aportación Común",
+              slug: "aportacion-comun",
+              status: "active",
+              category: { name: "General", isDefault: true },
+            },
           }),
         ]}
         tagGroups={protectedTagGroups}
@@ -366,10 +402,187 @@ const protectedTagGroups: ActiveTagGroupDTO[] = [
   },
 ];
 
+describe("GroupedMovementList — categoría en el chip (038)", () => {
+  const realCategory = { name: "Restaurantes", isDefault: false };
+
+  it("chip activo compuesto: texto exacto, prefijo en tono apagado, sin title ni data-inactive", () => {
+    renderList([
+      buildMovement({
+        id: 1,
+        note: "Menú",
+        tag: {
+          id: 9,
+          name: "Comida fuera de casa",
+          slug: "comida-fuera-de-casa",
+          status: "active",
+          category: realCategory,
+        },
+      }),
+    ]);
+
+    const chip = screen.getByText("Comida fuera de casa").closest("span.rounded-full");
+    expect(chip).toHaveTextContent("Restaurantes · Comida fuera de casa");
+    expect(chip).not.toHaveAttribute("title");
+    expect(chip).not.toHaveAttribute("data-inactive");
+
+    const prefix = screen.getByText("Restaurantes");
+    expect(prefix.className).toContain("text-muted-foreground/80");
+    expect(prefix.querySelector("span[aria-hidden='true']")?.textContent).toBe(" · ");
+  });
+
+  it("chip inactivo compuesto: title compuesto, data-inactive y sufijo sr-only al final", () => {
+    renderList([
+      buildMovement({
+        id: 1,
+        note: "Menú",
+        tag: {
+          id: 9,
+          name: "Comida fuera de casa",
+          slug: "comida-fuera-de-casa",
+          status: "inactive",
+          category: realCategory,
+        },
+      }),
+    ]);
+
+    const chip = screen.getByTitle("Restaurantes · Comida fuera de casa (inactiva)");
+    expect(chip).toHaveAttribute("data-inactive", "true");
+    expect(chip).toHaveTextContent("Restaurantes · Comida fuera de casa");
+    expect(chip.className).toContain("border-dashed");
+
+    const children = [...chip.children];
+    const srOnly = children.at(-1);
+    expect(srOnly?.className).toContain("sr-only");
+    expect(srOnly?.textContent).toBe(" (inactiva)");
+  });
+
+  it("la genérica no muestra prefijo y la genérica renombrada tampoco (condición, no nombre)", () => {
+    renderList([
+      buildMovement({ id: 1, note: "Genérica" }),
+      buildMovement({
+        id: 2,
+        note: "Genérica renombrada",
+        tag: {
+          id: 2,
+          name: "Alimentación",
+          slug: "alimentacion",
+          status: "active",
+          category: { name: "Otros", isDefault: true },
+        },
+      }),
+    ]);
+
+    const chips = screen.getAllByText("Alimentación");
+    for (const chip of chips) {
+      expect(chip.textContent).toBe("Alimentación");
+      expect(chip).not.toHaveTextContent("·");
+    }
+  });
+
+  it("la fila sin etiqueta sigue sin chip", () => {
+    renderList([
+      buildMovement({ id: 1, type: "income", nature: null, tag: null, note: "Nómina" }),
+    ]);
+
+    expect(screen.getByText("Nómina")).toBeInTheDocument();
+    expect(screen.queryByText("·")).not.toBeInTheDocument();
+  });
+
+  it("el chip compuesto sigue visible en modo selección y la fila es seleccionable", async () => {
+    const user = userEvent.setup();
+    renderList([
+      buildMovement({
+        id: 1,
+        note: "Menú",
+        tag: {
+          id: 9,
+          name: "Comida fuera de casa",
+          slug: "comida-fuera-de-casa",
+          status: "active",
+          category: realCategory,
+        },
+      }),
+    ]);
+
+    await user.click(screen.getByRole("button", { name: "Seleccionar" }));
+
+    const chip = screen.getByText("Comida fuera de casa").closest("span.rounded-full");
+    expect(chip).toHaveTextContent("Restaurantes · Comida fuera de casa");
+    expect(
+      screen.getByRole("checkbox", { name: "Seleccionar Menú" }),
+    ).toBeInTheDocument();
+  });
+
+  it("la protegida movida a categoría real muestra prefijo y sigue sin checkbox", async () => {
+    const user = userEvent.setup();
+    render(
+      <GroupedMovementList
+        movements={[
+          buildMovement({
+            id: 1,
+            note: "Aportación",
+            tag: {
+              id: 100,
+              name: "Aportación Común",
+              slug: "aportacion-comun",
+              status: "active",
+              category: realCategory,
+            },
+          }),
+        ]}
+        tagGroups={protectedTagGroups}
+        currentAccountId={2}
+        currentMonth="2026-04"
+        accountName="Cuenta de Miembro B"
+        accountType="personal"
+      />,
+    );
+
+    const chip = screen.getByText("Aportación Común").closest("span.rounded-full");
+    expect(chip).toHaveTextContent("Restaurantes · Aportación Común");
+
+    await user.click(screen.getByRole("button", { name: "Seleccionar" }));
+
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(screen.getByText("Aportación Común").closest("span.rounded-full")).toHaveTextContent(
+      "Restaurantes · Aportación Común",
+    );
+  });
+
+  it("el chip compuesto conserva el texto completo sin truncate con nombres largos", () => {
+    renderList([
+      buildMovement({
+        id: 1,
+        note: "Menú",
+        tag: {
+          id: 9,
+          name: "Comida fuera de casa con un nombre muy largo",
+          slug: "comida-fuera-de-casa",
+          status: "active",
+          category: { name: "Restauración y ocio nocturno", isDefault: false },
+        },
+      }),
+    ]);
+
+    const chip = screen.getByText("Restauración y ocio nocturno").closest("span.rounded-full");
+    expect(chip).toHaveTextContent(
+      "Restauración y ocio nocturno · Comida fuera de casa con un nombre muy largo",
+    );
+    expect(chip?.className).not.toContain("truncate");
+    expect(chip?.className).not.toContain("whitespace-nowrap");
+  });
+});
+
 describe("GroupedMovementList — modo de selección", () => {
   function buildProtectedMovement(overrides: Partial<MovementDTO> = {}): MovementDTO {
     return buildMovement({
-      tag: { id: 100, name: "Aportación Común", slug: "aportacion-comun", status: "active" },
+      tag: {
+        id: 100,
+        name: "Aportación Común",
+        slug: "aportacion-comun",
+        status: "active",
+        category: { name: "General", isDefault: true },
+      },
       note: "Aportación",
       ...overrides,
     });

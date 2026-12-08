@@ -34,14 +34,14 @@ async function run(formData: FormData): Promise<CategoryActionState> {
 }
 
 describe("renameCategory (Server Action)", () => {
-  it("éxito devuelve el estado con mensaje y revalida solo /tags", async () => {
+  it("éxito devuelve el estado con mensaje y revalida el layout completo (038)", async () => {
     executeMock.mockResolvedValueOnce(undefined);
 
     const state = await run(buildFormData());
 
     expect(state).toEqual({ status: "success", message: "Categoría renombrada" });
     expect(executeMock).toHaveBeenCalledExactlyOnceWith({ categoryId: 2, name: "Comida" });
-    expect(revalidatePathMock).toHaveBeenCalledWith("/tags");
+    expect(revalidatePathMock).toHaveBeenCalledWith("/", "layout");
   });
 
   it("Zod rechaza el nombre vacío tras trim sin delegar", async () => {

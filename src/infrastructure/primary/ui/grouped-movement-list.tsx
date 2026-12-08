@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import type { MovementDTO } from "@/application/movement/dto";
+import type { MovementDTO, MovementTagDTO } from "@/application/movement/dto";
 import type { ActiveTagGroupDTO } from "@/application/tag/dto";
 import { isProtectedTagSlug } from "@/domain/tag/SystemTags";
 
@@ -34,6 +34,43 @@ export function groupMovementsByDate(movements: MovementDTO[]): DateGroup[] {
 
 function natureLabel(movement: MovementDTO): string {
   return movement.nature === "shared" ? "Común" : "Personal";
+}
+
+function TagChip({ tag }: { tag: MovementTagDTO }) {
+  const { category } = tag;
+  const showPrefix = category !== null && !category.isDefault;
+  const prefix =
+    showPrefix && category !== null ? (
+      <span className="text-muted-foreground/80">
+        {category.name}
+        <span aria-hidden="true"> · </span>
+      </span>
+    ) : null;
+
+  if (tag.status === "inactive") {
+    return (
+      <span
+        className="rounded-full border border-dashed px-2.5 py-0.5 text-xs font-medium text-muted-foreground"
+        title={
+          showPrefix && category !== null
+            ? `${category.name} · ${tag.name} (inactiva)`
+            : `${tag.name} (inactiva)`
+        }
+        data-inactive="true"
+      >
+        {prefix}
+        {tag.name}
+        <span className="sr-only"> (inactiva)</span>
+      </span>
+    );
+  }
+
+  return (
+    <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium text-secondary-foreground">
+      {prefix}
+      {tag.name}
+    </span>
+  );
 }
 
 interface GroupedMovementListProps {
@@ -175,20 +212,7 @@ export function GroupedMovementList({
                       <div className="flex min-w-0 flex-col gap-1">
                         {movement.tag !== null ? (
                           <div className="flex flex-wrap items-center gap-1">
-                            {movement.tag.status === "inactive" ? (
-                              <span
-                                className="rounded-full border border-dashed px-2.5 py-0.5 text-xs font-medium text-muted-foreground"
-                                title={`${movement.tag.name} (inactiva)`}
-                                data-inactive="true"
-                              >
-                                {movement.tag.name}
-                                <span className="sr-only"> (inactiva)</span>
-                              </span>
-                            ) : (
-                              <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium text-secondary-foreground">
-                                {movement.tag.name}
-                              </span>
-                            )}
+                            <TagChip tag={movement.tag} />
                           </div>
                         ) : null}
                         <span className="text-xs text-muted-foreground">{movement.note}</span>
