@@ -51,7 +51,7 @@ export async function renameCategory(
       name: parsed.data.name,
     });
 
-    revalidatePath("/tags");
+    revalidatePath("/", "layout");
     return { status: "success", message: "Categoría renombrada" };
   } catch (error) {
     return { status: "error", message: mapErrorToMessage(error) };

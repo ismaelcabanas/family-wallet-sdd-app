@@ -34,7 +34,7 @@ async function run(formData: FormData): Promise<CategoryActionState> {
 }
 
 describe("moveTagToCategory (Server Action)", () => {
-  it("éxito devuelve el estado con mensaje y revalida solo /tags", async () => {
+  it("éxito devuelve el estado con mensaje y revalida el layout completo (038)", async () => {
     const { Tag } = await import("@/domain/tag/Tag");
     const { TagCategory } = await import("@/domain/tag-category/TagCategory");
     const { TagCategoryId } = await import("@/domain/tag-category/TagCategoryId");
@@ -47,7 +47,7 @@ describe("moveTagToCategory (Server Action)", () => {
 
     expect(state).toEqual({ status: "success", message: "Etiqueta movida a Comida" });
     expect(executeMock).toHaveBeenCalledExactlyOnceWith({ tagId: 5, categoryId: 2 });
-    expect(revalidatePathMock).toHaveBeenCalledWith("/tags");
+    expect(revalidatePathMock).toHaveBeenCalledWith("/", "layout");
   });
 
   it("Zod rechaza ids no numéricos sin delegar", async () => {
