@@ -23,11 +23,17 @@ export interface UpdateMovementDTO {
   tagId: number | null;
 }
 
+export interface MovementTagCategoryDTO {
+  name: string;
+  isDefault: boolean;
+}
+
 export interface MovementTagDTO {
   id: number;
   name: string;
   slug: string;
   status: TagStatus;
+  category: MovementTagCategoryDTO | null;
 }
 
 export interface MovementDTO {

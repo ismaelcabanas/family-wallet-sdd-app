@@ -3,12 +3,14 @@ import { TagId } from "@/domain/tag/TagId";
 import { Movement } from "@/domain/movement/Movement";
 import { MovementId } from "@/domain/movement/MovementId";
 import { Money } from "@/domain/movement/Money";
+import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { DrizzleMovementRepository } from "./DrizzleMovementRepository";
 import { accounts } from "./schema/accounts";
 import { members } from "./schema/members";
 import { movements } from "./schema/movements";
+import { tagCategories } from "./schema/tag-categories";
 import { tags } from "./schema/tags";
 import { createTestDb, type TestDb } from "./test-support";
 
@@ -86,7 +88,13 @@ describe("DrizzleMovementRepository", () => {
 
     const [movement] = await repository.listByMonthAndAccount(AccountId(3), "2026-09");
 
-    expect(movement.tag).toEqual({ id: 2, name: "Vivienda", slug: "vivienda", status: "active" });
+    expect(movement.tag).toEqual({
+      id: 2,
+      name: "Vivienda",
+      slug: "vivienda",
+      status: "active",
+      category: { name: "General", isDefault: true },
+    });
   });
 
   it("la tag del DTO es null para un movimiento sin tag", async () => {
@@ -169,13 +177,20 @@ describe("DrizzleMovementRepository", () => {
         "Hipoteca común",
       ]);
       const gasolina = result.find((movement) => movement.note === "Gasolina");
-      expect(gasolina?.tag).toEqual({ id: 1, name: "Coche", slug: "coche", status: "active" });
+      expect(gasolina?.tag).toEqual({
+        id: 1,
+        name: "Coche",
+        slug: "coche",
+        status: "active",
+        category: { name: "General", isDefault: true },
+      });
       const hipoteca = result.find((movement) => movement.note === "Hipoteca común");
       expect(hipoteca?.tag).toEqual({
         id: 2,
         name: "Vivienda",
         slug: "vivienda",
         status: "active",
+        category: { name: "General", isDefault: true },
       });
     });
 
@@ -279,9 +294,21 @@ describe("DrizzleMovementRepository", () => {
         "Hipoteca enero",
       ]);
       const gasolina = result.find((movement) => movement.note === "Gasolina julio");
-      expect(gasolina?.tag).toEqual({ id: 1, name: "Coche", slug: "coche", status: "active" });
+      expect(gasolina?.tag).toEqual({
+        id: 1,
+        name: "Coche",
+        slug: "coche",
+        status: "active",
+        category: { name: "General", isDefault: true },
+      });
       const hipoteca = result.find((movement) => movement.note === "Hipoteca enero");
-      expect(hipoteca?.tag).toEqual({ id: 3, name: "Hipoteca", slug: "hipoteca", status: "active" });
+      expect(hipoteca?.tag).toEqual({
+        id: 3,
+        name: "Hipoteca",
+        slug: "hipoteca",
+        status: "active",
+        category: { name: "General", isDefault: true },
+      });
     });
 
     it("respeta el rango exacto del año sin el 31-dic anterior ni el 1-ene siguiente", async () => {
@@ -351,6 +378,7 @@ describe("DrizzleMovementRepository", () => {
         name: "Vivienda",
         slug: "vivienda",
         status: "active",
+        category: { name: "General", isDefault: true },
       });
     });
 
@@ -398,6 +426,7 @@ describe("DrizzleMovementRepository", () => {
         name: "Vacaciones",
         slug: "vacaciones",
         status: "inactive",
+        category: { name: "General", isDefault: true },
       });
       const activa = result.find((movement) => movement.note === "Con activa");
       expect(activa?.tag).toMatchObject({ id: 2, status: "active" });
@@ -439,6 +468,77 @@ describe("DrizzleMovementRepository", () => {
       expect(activa?.tag).toMatchObject({ id: 2, status: "active" });
       const sinEtiqueta = result.find((movement) => movement.note === "Sin etiqueta");
       expect(sinEtiqueta?.tag).toBeNull();
+    });
+  });
+
+  describe("categoría de la etiqueta en las lecturas (038)", () => {
+    beforeEach(async () => {
+      await testDb.db.insert(tagCategories).values({ id: 2, name: "Transporte", slug: "transporte" });
+      await testDb.db.insert(tags).values([
+        { id: 5, name: "Metro", slug: "metro", status: "active", categoryId: 2 },
+      ]);
+    });
+
+    it("listByMonthAndAccount sirve la categoría real de la etiqueta y null sin etiqueta", async () => {
+      const repository = new DrizzleMovementRepository(testDb.db);
+      await repository.create(buildMovement({ date: "2026-09-02", note: "Con real", tagId: TagId(5) }));
+      await repository.create(buildMovement({ date: "2026-09-03", note: "Con genérica" }));
+      await repository.create(
+        buildMovement({ date: "2026-09-04", note: "Sin etiqueta", type: "income", nature: null, tagId: null }),
+      );
+
+      const result = await repository.listByMonthAndAccount(AccountId(3), "2026-09");
+
+      const real = result.find((movement) => movement.note === "Con real");
+      expect(real?.tag?.category).toEqual({ name: "Transporte", isDefault: false });
+      const generica = result.find((movement) => movement.note === "Con genérica");
+      expect(generica?.tag?.category).toEqual({ name: "General", isDefault: true });
+      const sinEtiqueta = result.find((movement) => movement.note === "Sin etiqueta");
+      expect(sinEtiqueta?.tag).toBeNull();
+    });
+
+    it("la genérica renombrada sigue isDefault: true (condición, no nombre — escenario 8)", async () => {
+      await testDb.db
+        .update(tagCategories)
+        .set({ name: "Otros" })
+        .where(eq(tagCategories.slug, "general"));
+      const repository = new DrizzleMovementRepository(testDb.db);
+      await repository.create(buildMovement({ date: "2026-09-05", note: "Renombrada" }));
+
+      const result = await repository.listByMonthAndAccount(AccountId(3), "2026-09");
+
+      const renombrada = result.find((movement) => movement.note === "Renombrada");
+      expect(renombrada?.tag?.category).toEqual({ name: "Otros", isDefault: true });
+    });
+
+    it("listByMonth sirve la categoría real de la etiqueta de cada fila", async () => {
+      const repository = new DrizzleMovementRepository(testDb.db);
+      await repository.create(buildMovement({ date: "2026-09-06", note: "Con real", tagId: TagId(5) }));
+
+      const result = await repository.listByMonth("2026-09");
+
+      const real = result.find((movement) => movement.note === "Con real");
+      expect(real?.tag?.category).toEqual({ name: "Transporte", isDefault: false });
+    });
+
+    it("listByYear sirve la categoría real de la etiqueta de cada fila", async () => {
+      const repository = new DrizzleMovementRepository(testDb.db);
+      await repository.create(buildMovement({ date: "2026-03-06", note: "Con real", tagId: TagId(5) }));
+
+      const result = await repository.listByYear("2026");
+
+      const real = result.find((movement) => movement.note === "Con real");
+      expect(real?.tag?.category).toEqual({ name: "Transporte", isDefault: false });
+    });
+
+    it("listByYearAndAccount sirve la categoría real de la etiqueta de cada fila", async () => {
+      const repository = new DrizzleMovementRepository(testDb.db);
+      await repository.create(buildMovement({ date: "2026-05-06", note: "Con real", tagId: TagId(5) }));
+
+      const result = await repository.listByYearAndAccount(AccountId(3), "2026");
+
+      const real = result.find((movement) => movement.note === "Con real");
+      expect(real?.tag?.category).toEqual({ name: "Transporte", isDefault: false });
     });
   });
 

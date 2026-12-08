@@ -47,7 +47,13 @@ const movement: MovementDTO = {
   note: "Mercadona",
   amountCents: 8_500,
   nature: "personal",
-  tag: { id: 2, name: "Vivienda", slug: "vivienda", status: "active" },
+  tag: {
+    id: 2,
+    name: "Vivienda",
+    slug: "vivienda",
+    status: "active",
+    category: { name: "General", isDefault: true },
+  },
 };
 
 const onCloseMock = vi.fn();
@@ -248,7 +254,13 @@ describe("EditMovementDialog", () => {
         movement={{
           ...movement,
           note: "Ahorro",
-          tag: { id: 101, name: "Ahorro", slug: "ahorro", status: "active" },
+          tag: {
+            id: 101,
+            name: "Ahorro",
+            slug: "ahorro",
+            status: "active",
+            category: { name: "General", isDefault: true },
+          },
         }}
         tagGroups={tagGroups}
         currentAccountId={1}
@@ -290,7 +302,13 @@ describe("EditMovementDialog — etiqueta inactiva actual (034)", () => {
 
   it("con etiqueta inactiva el trigger muestra «{nombre} (inactiva)»", () => {
     renderDialogWith({
-      tag: { id: 5, name: "Vacaciones", slug: "vacaciones", status: "inactive" },
+      tag: {
+        id: 5,
+        name: "Vacaciones",
+        slug: "vacaciones",
+        status: "inactive",
+        category: { name: "General", isDefault: true },
+      },
     });
 
     expect(screen.getByRole("combobox", { name: "Etiqueta" })).toHaveTextContent(

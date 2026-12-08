@@ -32,7 +32,13 @@ const movement: MovementDTO = {
   note: "Mercadona",
   amountCents: 8_500,
   nature: "personal",
-  tag: { id: 2, name: "Vivienda", slug: "vivienda", status: "active" },
+  tag: {
+    id: 2,
+    name: "Vivienda",
+    slug: "vivienda",
+    status: "active",
+    category: { name: "General", isDefault: true },
+  },
 };
 
 const onCloseMock = vi.fn();
