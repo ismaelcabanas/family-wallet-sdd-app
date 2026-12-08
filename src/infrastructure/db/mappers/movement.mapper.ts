@@ -3,6 +3,7 @@ import { ExpenseNature } from "@/domain/movement/ExpenseNature";
 import { Money } from "@/domain/movement/Money";
 import { Movement } from "@/domain/movement/Movement";
 import { MovementType } from "@/domain/movement/MovementType";
+import { isDefaultCategorySlug } from "@/domain/tag-category/DefaultCategory";
 import { TagId } from "@/domain/tag/TagId";
 import type { TagStatus } from "@/domain/tag/TagStatus";
 
@@ -31,10 +32,12 @@ export interface MovementJoinedRow
   tagName: string | null;
   tagSlug: string | null;
   tagStatus: string | null;
+  tagCategoryName: string | null;
+  tagCategorySlug: string | null;
 }
 
 export function mapJoinedRowToMovementDTO(row: MovementJoinedRow): MovementDTO {
-  const { tagId, tagName, tagSlug, tagStatus } = row;
+  const { tagId, tagName, tagSlug, tagStatus, tagCategoryName, tagCategorySlug } = row;
   const hasTag =
     tagId !== null && tagName !== null && tagSlug !== null && tagStatus !== null;
   return {
@@ -46,7 +49,16 @@ export function mapJoinedRowToMovementDTO(row: MovementJoinedRow): MovementDTO {
     amountCents: row.amountCents,
     nature: row.nature as ExpenseNature | null,
     tag: hasTag
-      ? { id: tagId, name: tagName, slug: tagSlug, status: tagStatus as TagStatus }
+      ? {
+          id: tagId,
+          name: tagName,
+          slug: tagSlug,
+          status: tagStatus as TagStatus,
+          category:
+            tagCategoryName !== null && tagCategorySlug !== null
+              ? { name: tagCategoryName, isDefault: isDefaultCategorySlug(tagCategorySlug) }
+              : null,
+        }
       : null,
   };
 }

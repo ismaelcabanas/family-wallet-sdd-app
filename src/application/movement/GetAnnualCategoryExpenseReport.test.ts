@@ -15,7 +15,13 @@ const movements: MovementDTO[] = [
     note: "Compra semanal",
     amountCents: 30_000,
     nature: "shared",
-    tag: { id: 11, name: "Alimentación", slug: "alimentacion", status: "active" },
+    tag: {
+      id: 11,
+      name: "Alimentación",
+      slug: "alimentacion",
+      status: "active",
+      category: { name: "General", isDefault: true },
+    },
   },
   {
     id: 2,
@@ -25,7 +31,13 @@ const movements: MovementDTO[] = [
     note: "Compra común",
     amountCents: 12_000,
     nature: "shared",
-    tag: { id: 12, name: "Supermercado", slug: "supermercado", status: "active" },
+    tag: {
+      id: 12,
+      name: "Supermercado",
+      slug: "supermercado",
+      status: "active",
+      category: { name: "General", isDefault: true },
+    },
   },
   {
     id: 3,
@@ -35,7 +47,13 @@ const movements: MovementDTO[] = [
     note: "Aportación",
     amountCents: 96_000,
     nature: "personal",
-    tag: { id: 13, name: "Aportación Común", slug: "aportacion-comun", status: "active" },
+    tag: {
+      id: 13,
+      name: "Aportación Común",
+      slug: "aportacion-comun",
+      status: "active",
+      category: { name: "General", isDefault: true },
+    },
   },
   {
     id: 4,
@@ -45,7 +63,13 @@ const movements: MovementDTO[] = [
     note: "Gasolina",
     amountCents: 6_000,
     nature: "personal",
-    tag: { id: 14, name: "Coche", slug: "coche", status: "active" },
+    tag: {
+      id: 14,
+      name: "Coche",
+      slug: "coche",
+      status: "active",
+      category: { name: "General", isDefault: true },
+    },
   },
   {
     id: 5,

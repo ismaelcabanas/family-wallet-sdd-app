@@ -22,7 +22,13 @@ const movements: MovementDTO[] = [
     note: "Hipoteca",
     amountCents: 85_000,
     nature: "shared",
-    tag: { id: 2, name: "Hipoteca", slug: "hipoteca", status: "active" },
+    tag: {
+      id: 2,
+      name: "Hipoteca",
+      slug: "hipoteca",
+      status: "active",
+      category: { name: "General", isDefault: true },
+    },
   },
   {
     id: 3,
@@ -32,7 +38,13 @@ const movements: MovementDTO[] = [
     note: "Luz",
     amountCents: 12_050,
     nature: "shared",
-    tag: { id: 3, name: "Hogar", slug: "hogar", status: "active" },
+    tag: {
+      id: 3,
+      name: "Hogar",
+      slug: "hogar",
+      status: "active",
+      category: { name: "General", isDefault: true },
+    },
   },
 ];
 

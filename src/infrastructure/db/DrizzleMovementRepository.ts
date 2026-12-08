@@ -13,6 +13,7 @@ import {
   mapRowToMovement,
 } from "./mappers/movement.mapper";
 import { movements } from "./schema/movements";
+import { tagCategories } from "./schema/tag-categories";
 import { tags } from "./schema/tags";
 import type * as schema from "./schema";
 
@@ -93,9 +94,12 @@ export class DrizzleMovementRepository implements MovementRepository {
         tagName: tags.name,
         tagSlug: tags.slug,
         tagStatus: tags.status,
+        tagCategoryName: tagCategories.name,
+        tagCategorySlug: tagCategories.slug,
       })
       .from(movements)
       .leftJoin(tags, eq(tags.id, movements.tagId))
+      .leftJoin(tagCategories, eq(tagCategories.id, tags.categoryId))
       .orderBy(desc(movements.date), desc(movements.id))
       .$dynamic();
   }
