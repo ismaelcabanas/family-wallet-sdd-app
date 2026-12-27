@@ -29,3 +29,15 @@ export class ProtectedTagError extends DomainError {
     super(`La etiqueta "${name}" pertenece al sistema y no puede modificarse.`);
   }
 }
+
+export class TagNotInactiveError extends DomainError {
+  constructor() {
+    super("Solo se pueden eliminar etiquetas inactivas. Desactívala antes de eliminarla.");
+  }
+}
+
+export class TagInUseError extends DomainError {
+  constructor(name: string) {
+    super(`La etiqueta "${name}" tiene movimientos asociados y no puede eliminarse.`);
+  }
+}

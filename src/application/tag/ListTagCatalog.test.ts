@@ -93,4 +93,32 @@ describe("ListTagCatalog", () => {
     expect(contribution?.isProtected).toBe(true);
     expect(allTags.filter((dto) => dto.isProtected)).toHaveLength(1);
   });
+
+  it("isDeletable solo para inactivas sin movimientos y no protegidas", async () => {
+    tags.movementCounts.set(3, 2);
+    tags.movementCounts.set(2, 1);
+
+    const groups = await useCase.execute();
+
+    const allTags = groups.flatMap((group) => group.tags);
+    const byName = new Map(allTags.map((dto) => [dto.name, dto.isDeletable] as const));
+    expect(byName.get("Apagada")).toBe(true);
+    expect(byName.get("Zapatos")).toBe(false);
+    expect(byName.get("Ocio")).toBe(false);
+    expect(byName.get("Supermercado")).toBe(false);
+    expect(byName.get("Aportación Común")).toBe(false);
+    expect(allTags.filter((dto) => dto.isDeletable)).toHaveLength(1);
+  });
+
+  it("la etiqueta de sistema inactiva y sin uso tampoco es eliminable (doble barrera)", async () => {
+    tags.movementCounts.set(3, 2);
+    tags.stored.push(Tag.rehydrate(200, "Ahorro", "ahorro", "inactive", TagCategoryId(1)));
+
+    const groups = await useCase.execute();
+
+    const allTags = groups.flatMap((group) => group.tags);
+    const savings = allTags.find((dto) => dto.id === 200);
+    expect(savings?.isDeletable).toBe(false);
+    expect(allTags.filter((dto) => dto.isDeletable)).toHaveLength(1);
+  });
 });

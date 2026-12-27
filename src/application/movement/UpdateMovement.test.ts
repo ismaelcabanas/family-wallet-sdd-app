@@ -108,6 +108,8 @@ describe("UpdateMovement", () => {
     findAll: async () => tags,
     update: async (tag) => tag,
     mergeInto: async () => ({ reassignedMovements: 0 }),
+    countMovementsByTag: async () => new Map<number, number>(),
+    deleteIfUnused: async () => true,
   };
 
   function buildCommonContributions(linkedMonth: string | null): CommonContributionRepository {

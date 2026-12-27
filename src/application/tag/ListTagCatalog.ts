@@ -12,9 +12,10 @@ export class ListTagCatalog {
   ) {}
 
   async execute(): Promise<TagCatalogGroupDTO[]> {
-    const [allCategories, allTags] = await Promise.all([
+    const [allCategories, allTags, movementCounts] = await Promise.all([
       this.categories.findAll(),
       this.tags.findAll(),
+      this.tags.countMovementsByTag(),
     ]);
 
     const groups = allCategories.flatMap((category) =>
@@ -45,6 +46,7 @@ export class ListTagCatalog {
         slug: tag.slug,
         status: tag.status,
         isProtected: isProtectedTagSlug(tag.slug),
+        isDeletable: tag.deletionBlocker(movementCounts.get(tag.id) ?? 0) === null,
       });
     }
 

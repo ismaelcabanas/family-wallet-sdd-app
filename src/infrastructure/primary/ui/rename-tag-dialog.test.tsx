@@ -29,6 +29,7 @@ const tag: CatalogTagDTO = {
   slug: "super",
   status: "active",
   isProtected: false,
+  isDeletable: false,
 };
 
 const onCloseMock = vi.fn();

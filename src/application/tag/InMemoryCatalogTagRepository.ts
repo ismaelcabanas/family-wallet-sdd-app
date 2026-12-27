@@ -8,9 +8,12 @@ export class InMemoryCatalogTagRepository implements TagRepository {
   stored: Tag[] = [];
   updated: Tag[] = [];
   merged: { absorbedId: number; targetId: number }[] = [];
+  movementCounts: Map<number, number> = new Map();
+  deleted: number[] = [];
 
-  constructor(initial: Tag[] = []) {
+  constructor(initial: Tag[] = [], movementCounts: Map<number, number> = new Map()) {
     this.stored = initial;
+    this.movementCounts = movementCounts;
   }
 
   async findAllActive(): Promise<Tag[]> {
@@ -73,5 +76,26 @@ export class InMemoryCatalogTagRepository implements TagRepository {
     this.merged.push({ absorbedId, targetId });
     this.stored = this.stored.filter((tag) => tag.id !== (absorbedId as never));
     return { reassignedMovements: 2 };
+  }
+
+  async countMovementsByTag(): Promise<Map<number, number>> {
+    return new Map(this.movementCounts);
+  }
+
+  async deleteIfUnused(tag: Tag): Promise<boolean> {
+    if (tag.id === null) {
+      throw new RangeError("Cannot delete a tag without id");
+    }
+    const movementCount = this.movementCounts.get(tag.id) ?? 0;
+    if (movementCount > 0) {
+      return false;
+    }
+    const before = this.stored.length;
+    this.stored = this.stored.filter((existing) => existing.id !== tag.id);
+    if (this.stored.length === before) {
+      return false;
+    }
+    this.deleted.push(tag.id);
+    return true;
   }
 }
