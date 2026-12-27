@@ -380,6 +380,87 @@ describe("DrizzleTagRepository", () => {
     expect(await repository.findById(TagId(1))).toBeNull();
     expect((await repository.findAll()).map((tag) => tag.slug)).not.toContain("luz");
   });
+
+  it("countMovementsByTag agrupa por tag_id, ignora tag_id nulo y omite las sin uso", async () => {
+    const repository = new DrizzleTagRepository(testDb.db);
+    for (const note of ["Uno", "Dos"]) {
+      const movement = buildMovement({ note, tagId: TagId(1) });
+      await testDb.db.insert(movements).values({
+        accountId: movement.accountId as number,
+        type: movement.type,
+        date: movement.date,
+        note: movement.note,
+        tagId: movement.tagId as number,
+        amountCents: movement.amount.amountCents,
+        nature: movement.nature,
+        createdAt: movement.createdAt,
+      });
+    }
+    const untagged = buildMovement({ note: "Sin tag", type: "income", nature: null, tagId: null });
+    await testDb.db.insert(movements).values({
+      accountId: untagged.accountId as number,
+      type: untagged.type,
+      date: untagged.date,
+      note: untagged.note,
+      tagId: null,
+      amountCents: untagged.amount.amountCents,
+      nature: untagged.nature,
+      createdAt: untagged.createdAt,
+    });
+
+    const counts = await repository.countMovementsByTag();
+
+    expect(counts.size).toBe(1);
+    expect(counts.get(1)).toBe(2);
+    expect(counts.has(9)).toBe(false);
+  });
+
+  it("deleteIfUnused borra físicamente la etiqueta sin uso y devuelve true", async () => {
+    const repository = new DrizzleTagRepository(testDb.db);
+    const tag = await repository.findById(TagId(2));
+
+    const deleted = await repository.deleteIfUnused(tag as Tag);
+
+    expect(deleted).toBe(true);
+    expect(await repository.findById(TagId(2))).toBeNull();
+    expect((await repository.findAll()).map((existing) => existing.slug)).not.toContain("inactiva");
+  });
+
+  it("deleteIfUnused no borra la etiqueta con movimientos y devuelve false (guarda en la sentencia)", async () => {
+    const repository = new DrizzleTagRepository(testDb.db);
+    const movement = buildMovement({ note: "Uno", tagId: TagId(1) });
+    await testDb.db.insert(movements).values({
+      accountId: movement.accountId as number,
+      type: movement.type,
+      date: movement.date,
+      note: movement.note,
+      tagId: movement.tagId as number,
+      amountCents: movement.amount.amountCents,
+      nature: movement.nature,
+      createdAt: movement.createdAt,
+    });
+    const tag = await repository.findById(TagId(1));
+
+    const deleted = await repository.deleteIfUnused(tag as Tag);
+
+    expect(deleted).toBe(false);
+    expect(await repository.findById(TagId(1))).not.toBeNull();
+    const rows = await testDb.db.select().from(movements);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].tagId).toBe(1);
+  });
+
+  it("deleteIfUnused con id nulo lanza RangeError (paridad update)", async () => {
+    const repository = new DrizzleTagRepository(testDb.db);
+    const tag = Tag.create({
+      name: "Nueva",
+      slug: "nueva",
+      status: "active",
+      categoryId: TagCategoryId(1),
+    });
+
+    await expect(repository.deleteIfUnused(tag)).rejects.toThrowError(RangeError);
+  });
 });
 
 describe("DrizzleMovementRepository", () => {

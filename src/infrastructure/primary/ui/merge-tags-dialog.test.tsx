@@ -28,13 +28,14 @@ const absorbed: CatalogTagDTO = {
   slug: "super-casa",
   status: "active",
   isProtected: false,
+  isDeletable: false,
 };
 
 const catalog: CatalogTagDTO[] = [
-  { id: 1, name: "supermercado", slug: "supermercado", status: "active", isProtected: false },
-  { id: 2, name: "super-casa", slug: "super-casa", status: "active", isProtected: false },
-  { id: 3, name: "Apagada", slug: "apagada", status: "inactive", isProtected: false },
-  { id: 100, name: "Aportación Común", slug: "aportacion-comun", status: "active", isProtected: true },
+  { id: 1, name: "supermercado", slug: "supermercado", status: "active", isProtected: false, isDeletable: false },
+  { id: 2, name: "super-casa", slug: "super-casa", status: "active", isProtected: false, isDeletable: false },
+  { id: 3, name: "Apagada", slug: "apagada", status: "inactive", isProtected: false, isDeletable: false },
+  { id: 100, name: "Aportación Común", slug: "aportacion-comun", status: "active", isProtected: true, isDeletable: false },
 ];
 
 const onCloseMock = vi.fn();

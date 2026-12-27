@@ -11,4 +11,6 @@ export interface TagRepository {
   findAll(): Promise<Tag[]>;
   update(tag: Tag): Promise<Tag>;
   mergeInto(absorbedId: TagId, targetId: TagId): Promise<{ reassignedMovements: number }>;
+  countMovementsByTag(): Promise<Map<number, number>>;
+  deleteIfUnused(tag: Tag): Promise<boolean>;
 }

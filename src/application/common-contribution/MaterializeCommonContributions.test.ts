@@ -245,6 +245,14 @@ class InMemoryTagRepository implements TagRepository {
   async mergeInto(): Promise<{ reassignedMovements: number }> {
     return { reassignedMovements: 0 };
   }
+
+  async countMovementsByTag(): Promise<Map<number, number>> {
+    return new Map();
+  }
+
+  async deleteIfUnused(): Promise<boolean> {
+    return true;
+  }
 }
 
 class InMemoryAccountRepository implements AccountRepository {

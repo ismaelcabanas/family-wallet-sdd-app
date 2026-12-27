@@ -109,6 +109,12 @@ class InMemoryTagRepository implements TagRepository {
   async mergeInto(): Promise<{ reassignedMovements: number }> {
     throw new Error("No usado en este test");
   }
+  async countMovementsByTag(): Promise<Map<number, number>> {
+    throw new Error("No usado en este test");
+  }
+  async deleteIfUnused(): Promise<boolean> {
+    throw new Error("No usado en este test");
+  }
 }
 
 function activeTag(id: number, slug = "ocio"): Tag {

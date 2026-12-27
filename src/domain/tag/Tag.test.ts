@@ -1,6 +1,6 @@
 import { Tag } from "./Tag";
 import { TagCategoryId } from "../tag-category/TagCategoryId";
-import { InvalidTagError } from "./TagErrors";
+import { InvalidTagError, ProtectedTagError, TagInUseError, TagNotInactiveError } from "./TagErrors";
 import { describe, expect, it } from "vitest";
 
 describe("Tag.rename", () => {
@@ -92,5 +92,64 @@ describe("Tag (pertenencia a categoría, FR-001)", () => {
     expect(moved.slug).toBe("ocio");
     expect(moved.status).toBe("active");
     expect(tag.categoryId).toBe(1);
+  });
+});
+
+describe("Tag.deletionBlocker (regla de eliminabilidad, 030)", () => {
+  it("etiqueta de sistema devuelve ProtectedTagError aunque esté inactiva y sin uso", () => {
+    const tag = Tag.rehydrate(1, "Aportación Común", "aportacion-comun", "inactive", TagCategoryId(1));
+
+    const blocker = tag.deletionBlocker(0);
+
+    expect(blocker).toBeInstanceOf(ProtectedTagError);
+    expect(blocker?.message).toBe(
+      'La etiqueta "Aportación Común" pertenece al sistema y no puede modificarse.',
+    );
+  });
+
+  it("el orden de evaluación gana la protección frente al resto de condiciones", () => {
+    const tag = Tag.rehydrate(2, "Ahorro", "ahorro", "active", TagCategoryId(1));
+
+    const blocker = tag.deletionBlocker(5);
+
+    expect(blocker).toBeInstanceOf(ProtectedTagError);
+  });
+
+  it("etiqueta activa sin uso devuelve TagNotInactiveError (la desactivación es la antesala)", () => {
+    const tag = Tag.rehydrate(5, "Luz", "luz", "active", TagCategoryId(1));
+
+    const blocker = tag.deletionBlocker(0);
+
+    expect(blocker).toBeInstanceOf(TagNotInactiveError);
+    expect(blocker?.message).toBe(
+      "Solo se pueden eliminar etiquetas inactivas. Desactívala antes de eliminarla.",
+    );
+  });
+
+  it("etiqueta inactiva con movimientos devuelve TagInUseError (guarda dura de histórico)", () => {
+    const tag = Tag.rehydrate(5, "Luz", "luz", "inactive", TagCategoryId(1));
+
+    const blocker = tag.deletionBlocker(3);
+
+    expect(blocker).toBeInstanceOf(TagInUseError);
+    expect(blocker?.message).toBe(
+      'La etiqueta "Luz" tiene movimientos asociados y no puede eliminarse.',
+    );
+  });
+
+  it("etiqueta inactiva sin uso devuelve null (eliminable)", () => {
+    const tag = Tag.rehydrate(5, "Luz", "luz", "inactive", TagCategoryId(1));
+
+    expect(tag.deletionBlocker(0)).toBeNull();
+  });
+
+  it("es una consulta pura: la entidad original no cambia", () => {
+    const tag = Tag.rehydrate(5, "Luz", "luz", "inactive", TagCategoryId(1));
+
+    tag.deletionBlocker(2);
+
+    expect(tag.status).toBe("inactive");
+    expect(tag.name).toBe("Luz");
+    expect(tag.id).toBe(5);
   });
 });

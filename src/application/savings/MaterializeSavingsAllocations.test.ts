@@ -129,6 +129,8 @@ const tagsRepository: TagRepository = {
   findAll: async () => [],
   update: async (tag) => tag,
   mergeInto: async () => ({ reassignedMovements: 0 }),
+  countMovementsByTag: async () => new Map<number, number>(),
+  deleteIfUnused: async () => true,
 };
 
 const ACCOUNT_ID = AccountId(1);

@@ -29,6 +29,7 @@ const TAG_ALIMENTACION: CatalogTagDTO = {
   slug: "alimentacion",
   status: "active",
   isProtected: false,
+  isDeletable: false,
 };
 const TAG_APORTACION: CatalogTagDTO = {
   id: 100,
@@ -36,6 +37,7 @@ const TAG_APORTACION: CatalogTagDTO = {
   slug: "aportacion-comun",
   status: "active",
   isProtected: true,
+  isDeletable: false,
 };
 const TAG_ZAPATOS: CatalogTagDTO = {
   id: 3,
@@ -43,6 +45,7 @@ const TAG_ZAPATOS: CatalogTagDTO = {
   slug: "zapatos",
   status: "inactive",
   isProtected: false,
+  isDeletable: false,
 };
 
 const GROUPS: TagCatalogGroupDTO[] = [

@@ -2,7 +2,7 @@ import type { TagRepository } from "@/application/tag/TagRepository";
 import { Tag } from "@/domain/tag/Tag";
 import { TagId } from "@/domain/tag/TagId";
 import { DuplicateTagNameError } from "@/domain/tag/TagErrors";
-import { asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, notExists, sql } from "drizzle-orm";
 import type { LibSQLDatabase } from "drizzle-orm/libsql";
 
 import { mapRowToTag } from "./mappers/tag.mapper";
@@ -105,6 +105,37 @@ export class DrizzleTagRepository implements TagRepository {
 
       return { reassignedMovements: reassigned.rowsAffected };
     });
+  }
+
+  async countMovementsByTag(): Promise<Map<number, number>> {
+    const rows = await this.db
+      .select({ tagId: movements.tagId, count: sql<number>`count(*)` })
+      .from(movements)
+      .where(isNotNull(movements.tagId))
+      .groupBy(movements.tagId);
+
+    return new Map(rows.map((row) => [row.tagId as number, Number(row.count)]));
+  }
+
+  async deleteIfUnused(tag: Tag): Promise<boolean> {
+    if (tag.id === null) {
+      throw new RangeError("deleteIfUnused requiere una etiqueta persistida");
+    }
+    const result = await this.db
+      .delete(tags)
+      .where(
+        and(
+          eq(tags.id, tag.id),
+          notExists(
+            this.db
+              .select({ id: movements.id })
+              .from(movements)
+              .where(eq(movements.tagId, tag.id)),
+          ),
+        ),
+      );
+
+    return result.rowsAffected === 1;
   }
 
   private translateUniqueViolation(error: unknown, tag: Tag): Error {

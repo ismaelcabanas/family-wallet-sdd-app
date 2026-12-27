@@ -1,6 +1,8 @@
 import { TagId } from "./TagId";
 import { TagCategoryId } from "../tag-category/TagCategoryId";
-import { InvalidTagError } from "./TagErrors";
+import { DomainError } from "../shared/DomainError";
+import { InvalidTagError, ProtectedTagError, TagInUseError, TagNotInactiveError } from "./TagErrors";
+import { isProtectedTagSlug } from "./SystemTags";
 import { TagStatus } from "./TagStatus";
 
 export interface TagInput {
@@ -68,5 +70,18 @@ export class Tag {
 
   moveToCategory(categoryId: TagCategoryId): Tag {
     return new Tag(this.id, this.name, this.slug, this.status, categoryId);
+  }
+
+  deletionBlocker(movementCount: number): DomainError | null {
+    if (isProtectedTagSlug(this.slug)) {
+      return new ProtectedTagError(this.name);
+    }
+    if (this.status !== "inactive") {
+      return new TagNotInactiveError();
+    }
+    if (movementCount > 0) {
+      return new TagInUseError(this.name);
+    }
+    return null;
   }
 }

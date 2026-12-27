@@ -102,6 +102,8 @@ describe("CreateMovement", () => {
         findAll: async () => tags,
         update: async (tag) => tag,
         mergeInto: async () => ({ reassignedMovements: 0 }),
+        countMovementsByTag: async () => new Map<number, number>(),
+        deleteIfUnused: async () => true,
       },
     );
   });

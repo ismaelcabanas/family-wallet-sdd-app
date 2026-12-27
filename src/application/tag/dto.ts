@@ -8,6 +8,7 @@ export interface CatalogTagDTO {
   slug: string;
   status: TagStatus;
   isProtected: boolean;
+  isDeletable: boolean;
 }
 
 export interface TagCatalogGroupDTO {

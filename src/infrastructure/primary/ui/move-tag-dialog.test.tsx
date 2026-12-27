@@ -30,6 +30,7 @@ const tag: CatalogTagDTO = {
   slug: "supermercado",
   status: "active",
   isProtected: false,
+  isDeletable: false,
 };
 
 const categories: CategoryDTO[] = [

@@ -127,6 +127,8 @@ function tagRepositoryWith(rows: Tag[]) {
     findAll: vi.fn().mockResolvedValue(rows),
     update: vi.fn(),
     mergeInto: vi.fn(),
+    countMovementsByTag: vi.fn(),
+    deleteIfUnused: vi.fn(),
   };
 }
 
