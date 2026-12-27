@@ -18,6 +18,10 @@ export const reactivateTagSchema = z.object({
   tagId: z.coerce.number().int().positive(),
 });
 
+export const deleteTagSchema = z.object({
+  tagId: z.coerce.number().int().positive(),
+});
+
 export type TagActionState =
   | { status: "idle" }
   | { status: "success"; message: string }
