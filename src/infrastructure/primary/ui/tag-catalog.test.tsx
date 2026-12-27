@@ -47,6 +47,14 @@ const TAG_ZAPATOS: CatalogTagDTO = {
   isProtected: false,
   isDeletable: false,
 };
+const TAG_APAGADA: CatalogTagDTO = {
+  id: 4,
+  name: "Apagada",
+  slug: "apagada",
+  status: "inactive",
+  isProtected: false,
+  isDeletable: true,
+};
 
 const GROUPS: TagCatalogGroupDTO[] = [
   {
@@ -282,5 +290,71 @@ describe("TagCatalog (agrupado por categorías)", () => {
         'Ya existe una etiqueta con el nombre "Zapatos".',
       );
     });
+  });
+});
+
+describe("TagCatalog (eliminación de etiquetas sin uso, 030)", () => {
+  const DELETABLE_GROUPS: TagCatalogGroupDTO[] = [
+    {
+      category: { id: 1, name: "General", isDefault: true },
+      tags: [TAG_APAGADA, TAG_ZAPATOS],
+    },
+  ];
+
+  it("la fila inactiva eliminable ofrece «Eliminar…» como último ítem, tras separador y destructivo", async () => {
+    const user = userEvent.setup();
+    render(<TagCatalog groups={DELETABLE_GROUPS} />);
+
+    await user.click(screen.getByRole("button", { name: "Acciones de Apagada" }));
+
+    const menu = screen.getByRole("menu");
+    const items = within(menu).getAllByRole("menuitem");
+    expect(items.map((item) => item.textContent)).toEqual([
+      "Mover a categoría…",
+      "Reactivar",
+      "Eliminar…",
+    ]);
+    expect(within(menu).getByRole("menuitem", { name: "Eliminar…" })).toHaveAttribute(
+      "data-variant",
+      "destructive",
+    );
+    expect(within(menu).getByRole("separator")).toBeInTheDocument();
+  });
+
+  it("la fila inactiva con histórico no ofrece la eliminación (esc. 5)", async () => {
+    const user = userEvent.setup();
+    render(<TagCatalog groups={DELETABLE_GROUPS} />);
+
+    await user.click(screen.getByRole("button", { name: "Acciones de Zapatos" }));
+
+    const menu = screen.getByRole("menu");
+    expect(within(menu).queryByRole("menuitem", { name: "Eliminar…" })).not.toBeInTheDocument();
+    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+      "Mover a categoría…",
+      "Reactivar",
+    ]);
+  });
+
+  it("la fila activa no cambia: sin «Eliminar…» en su menú (esc. 6)", async () => {
+    const user = userEvent.setup();
+    render(<TagCatalog groups={GROUPS} />);
+
+    await user.click(screen.getByRole("button", { name: "Acciones de Alimentación" }));
+
+    const menu = screen.getByRole("menu");
+    expect(within(menu).queryByRole("menuitem", { name: "Eliminar…" })).not.toBeInTheDocument();
+  });
+
+  it("«Eliminar…» abre el AlertDialog «Eliminar etiqueta» con el nombre del DTO capturado", async () => {
+    const user = userEvent.setup();
+    render(<TagCatalog groups={DELETABLE_GROUPS} />);
+
+    await user.click(screen.getByRole("button", { name: "Acciones de Apagada" }));
+    await user.click(screen.getByRole("menuitem", { name: "Eliminar…" }));
+
+    const dialog = screen.getByRole("alertdialog", { name: "Eliminar etiqueta" });
+    expect(dialog).toHaveTextContent(
+      '"Apagada" desaparecerá del catálogo de forma definitiva: no hay papelera ni forma de deshacerlo.',
+    );
   });
 });

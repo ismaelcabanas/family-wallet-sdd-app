@@ -11,6 +11,7 @@ import { reactivateTag } from "../actions/reactivate-tag.action";
 import { CreateTagDialog } from "./create-tag-dialog";
 import { DeactivateTagDialog } from "./deactivate-tag-dialog";
 import { DeleteCategoryDialog } from "./delete-category-dialog";
+import { DeleteTagDialog } from "./delete-tag-dialog";
 import { MergeTagsDialog } from "./merge-tags-dialog";
 import { MoveTagDialog } from "./move-tag-dialog";
 import { RenameCategoryDialog } from "./rename-category-dialog";
@@ -20,6 +21,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "./components/ui/dropdown-menu";
 
@@ -30,6 +32,7 @@ export function TagCatalog({ groups }: { groups: TagCatalogGroupDTO[] }) {
   const [renaming, setRenaming] = useState<CatalogTagDTO | null>(null);
   const [merging, setMerging] = useState<CatalogTagDTO | null>(null);
   const [deactivating, setDeactivating] = useState<CatalogTagDTO | null>(null);
+  const [deleting, setDeleting] = useState<CatalogTagDTO | null>(null);
   const [moving, setMoving] = useState<CatalogTagDTO | null>(null);
   const [creatingTag, setCreatingTag] = useState(false);
   const [renamingCategory, setRenamingCategory] = useState<CategoryDTO | null>(null);
@@ -145,9 +148,22 @@ export function TagCatalog({ groups }: { groups: TagCatalogGroupDTO[] }) {
                             </DropdownMenuItem>
                           </>
                         ) : (
-                          <DropdownMenuItem onSelect={() => reactivate(tag)}>
-                            Reactivar
-                          </DropdownMenuItem>
+                          <>
+                            <DropdownMenuItem onSelect={() => reactivate(tag)}>
+                              Reactivar
+                            </DropdownMenuItem>
+                            {tag.isDeletable ? (
+                              <>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem
+                                  variant="destructive"
+                                  onSelect={() => setDeleting(tag)}
+                                >
+                                  Eliminar…
+                                </DropdownMenuItem>
+                              </>
+                            ) : null}
+                          </>
                         )}
                       </DropdownMenuContent>
                     </DropdownMenu>
@@ -187,6 +203,9 @@ export function TagCatalog({ groups }: { groups: TagCatalogGroupDTO[] }) {
       ) : null}
       {deactivating ? (
         <DeactivateTagDialog tag={deactivating} onClose={() => setDeactivating(null)} />
+      ) : null}
+      {deleting ? (
+        <DeleteTagDialog tag={deleting} onClose={() => setDeleting(null)} />
       ) : null}
     </>
   );
