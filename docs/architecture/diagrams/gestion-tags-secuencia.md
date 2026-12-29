@@ -37,3 +37,45 @@ sequenceDiagram
 ```
 
 Reactivar es la excepción de forma: ítem de menú directo → `reactivateTag` (action directa + `useTransition`, familia ADR 0015) → toast; sin diálogo ni formulario.
+
+## Variante: eliminar una etiqueta inactiva sin uso (feature 030)
+
+Etapa final del ciclo de vida de la etiqueta: «Eliminar…» solo se ofrece en filas **inactivas sin movimientos** (`CatalogTagDTO.isDeletable`, calculado en `ListTagCatalog` desde `Tag.deletionBlocker` — la regla única del dominio). El menú de las activas y de las inactivas con histórico no cambia.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as Usuario
+    participant P as "/tags page.tsx (server)"
+    participant C as TagCatalog (client)
+    participant D as DeleteTagDialog (AlertDialog)
+    participant A as deleteTag (Server Action)
+    participant UC as DeleteTag (aplicación)
+    participant R as DrizzleTagRepository
+
+    P->>R: ListTagCatalog: findAll() ∥ countMovementsByTag()
+    R-->>P: etiquetas + Map<tagId, movimientos>
+    P->>P: CatalogTagDTO.isDeletable = tag.deletionBlocker(count) === null
+    P-->>C: grupos renderizados (solo las inactivas sin uso ofrecen «Eliminar…»)
+    U->>C: ⋮ de la fila inactiva → «Eliminar…»
+    C->>D: monta instancia fresca a nivel del listado (estado deleting)
+    U->>D: «Eliminar» (submit del form, hidden tagId)
+    D->>A: deleteTag(prevState, formData)
+    A->>A: Zod tagId (falla → error, sin tocar nada)
+    A->>UC: execute({ id: TagId })
+    UC->>R: findById(id)
+    R-->>UC: Tag (null → TagNotFoundError «La etiqueta ya no existe.» → revalida + error)
+    UC->>R: countMovementsByTag()
+    R-->>UC: conteos
+    UC->>UC: tag.deletionBlocker(counts.get(id) ?? 0)
+    Note over UC: protegida / activa / en uso → lanza su error de dominio (sin escribir)
+    UC->>R: deleteIfUnused(tag)
+    R->>R: DELETE tags WHERE id = ? AND NOT EXISTS (movements con ese tag_id)
+    R-->>UC: true (false en carrera → TagInUseError)
+    A->>A: revalidatePath("/tags") — solo en éxito y en not-found (acotado)
+    A-->>D: { status: "success", message: "Etiqueta eliminada" }
+    D->>D: onClose() + toast.success
+    Note over C,P: la fila desaparece del catálogo sin recarga (URL intacta).<br/>Ninguna vista numérica cambia — la etiqueta no tenía movimientos
+```
+
+> El error de guarda se muestra **inline** en el diálogo (`role="alert"`, diálogo abierto): el listado sobrevive y el error esperable —«tiene movimientos asociados» tras un affordance obsoleto por una fusión en otra pestaña— debe poder leerse antes de cerrar (variante `DeleteCategoryDialog`, no la de cerrar-y-tostar de 037). La revalidación va acotada a `/tags` porque una inactiva sin uso no vive en ninguna otra superficie (Select, chips, agregados).
