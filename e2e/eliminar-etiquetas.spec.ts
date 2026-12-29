@@ -93,9 +93,11 @@ async function createFixtureState(): Promise<void> {
   }
 }
 
-async function mainText(page: Page, url: string): Promise<string> {
+async function viewTexts(page: Page, url: string, regions: string[]): Promise<string[]> {
   await page.goto(url);
-  return page.locator("main").innerText();
+  return Promise.all(
+    regions.map((name) => page.getByRole("region", { name, exact: true }).innerText()),
+  );
 }
 
 test.describe("eliminación de etiquetas sin uso (030)", () => {
@@ -171,8 +173,10 @@ test.describe("eliminación de etiquetas sin uso (030)", () => {
   test("E4: confirmar tuesta, hace desaparecer la fila sin navegación y las vistas numéricas quedan idénticas (esc. 4/8, FR-006)", async ({
     page,
   }) => {
-    const summaryBefore = await mainText(page, `/summary?month=${MONTH}`);
-    const annualBefore = await mainText(page, "/annual?year=2026");
+    const summaryRegions = ["Resumen global de Agosto de 2026"];
+    const annualRegions = ["Cuenta de resultados de 2026", "Desglose de gastos por tag"];
+    const summaryBefore = await viewTexts(page, `/summary?month=${MONTH}`, summaryRegions);
+    const annualBefore = await viewTexts(page, "/annual?year=2026", annualRegions);
 
     await page.goto("/tags");
     const menu = await openTagMenu(page, UNUSED_TAG);
@@ -185,8 +189,8 @@ test.describe("eliminación de etiquetas sin uso (030)", () => {
     await expect(tagRow(page, UNUSED_TAG)).toHaveCount(0, { timeout: 10_000 });
     expect(page.url()).toContain("/tags");
 
-    expect(await mainText(page, `/summary?month=${MONTH}`)).toBe(summaryBefore);
-    expect(await mainText(page, "/annual?year=2026")).toBe(annualBefore);
+    expect(await viewTexts(page, `/summary?month=${MONTH}`, summaryRegions)).toEqual(summaryBefore);
+    expect(await viewTexts(page, "/annual?year=2026", annualRegions)).toEqual(annualBefore);
   });
 
   test("E5: el nombre queda liberado — recrear con el mismo nombre es una creación nueva (esc. 7)", async ({
