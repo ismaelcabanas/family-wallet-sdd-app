@@ -86,7 +86,7 @@ description: "Task list for feature 030 implementation"
 - [X] T015 [P] Amendar la documentación de arquitectura: `docs/architecture/diagrams/gestion-tags-secuencia.md` — añadir la variante «Eliminar una etiqueta inactiva sin uso (feature 030)» (mismo patrón que la variante 037 de `panel-cuentas-sequence.md`, reutilizando el diagrama de secuencia del plan como base); `docs/architecture/overview.md` — añadir `delete-tag-dialog.tsx` a la lista de componentes UI de `/tags` (~línea 187)
 - [X] T016 [P] Marcar la fila `030-eliminacion-etiquetas` como **Completada** en el roadmap maestro `specs/001-family-wallet/spec.md` (~línea 49) con nota de cierre del ciclo de vida resultante: activa ⇄ inactiva (004) → eliminada, solo sin uso (FR-009)
 - [X] T017 Validar manualmente los escenarios Q1–Q7 de `specs/030-eliminacion-etiquetas/quickstart.md` con `npm run dev` (preparar «Prueba sin uso» y «Prueba con histórico» como indica; advertencia: la eliminación es física e irreversible en la BD usada); verificar SC-001–SC-005 y dejar el catálogo razonable al terminar
-- [ ] T018 Ejecutar los gates completos `npm run lint && npm run typecheck && npm run test && npm run test:e2e` y verificar todo en verde (SC-005, DoD)
+- [X] T018 Ejecutar los gates completos `npm run lint && npm run typecheck && npm run test && npm run test:e2e` y verificar todo en verde (SC-005, DoD)
 
 **Checkpoint**: AGENTS.md, docs y roadmap sincronizados con la implementación; quickstart verificado manualmente; feature entregada.
 
